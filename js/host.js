@@ -1,0 +1,362 @@
+/* Page animatrice : elle détient l'état du jeu et le diffuse aux téléphones. */
+(function () {
+  const C = window.QUIZ_CONFIG, Q = window.QUIZ, FAM = window.FAMILY, av = window.avatar;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const person = n => FAM.find(p => p.n === n);
+  const avOf = n => (person(n) ? av(person(n)) : "");
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const fmt = x => (Math.round(x * 10) / 10).toString().replace(".", ",");
+  const sgn = x => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x));
+  const KEY = "quiz-host-" + C.room;
+  const APERCU = new URLSearchParams(location.search).has("apercu");
+  const DEFAULT = ["Jacky", "Enora", "Lucas", "Renaude", "Gérald", "Noémie", "Marie", "Aïdan"];
+  /* « Aux Lutins Snobés », « des Rois du Tafia », « jouent »… */
+  const G = n => /^Les /.test(n) ? { a: "Aux " + n.slice(4), de: "des " + n.slice(4), pl: true } : /^Le /.test(n) ? { a: "Au " + n.slice(3), de: "du " + n.slice(3) } : /^La /.test(n) ? { a: "À la " + n.slice(3), de: "de la " + n.slice(3) } : { a: "À " + n, de: "de " + n };
+  const deSplit = n => { const w = G(n).de.split(" "); return [w[0], w.slice(1).join(" ")]; };
+  /* temps de réponse ; dans l'aperçu, une seule personne manipule trois téléphones : on double */
+  const SECS = k => ((k === "qcm" || k === "vf") ? (C.qcmSeconds || 7) : (k === "libre" || k === "nombre") ? (C.libreSeconds || 20) : (C.otherSeconds || 20)) * 1000 * (APERCU ? 2 : 1);
+  const TEAMNAMES = ["Les Saucissons Masqués", "Les Rois du Tafia", "Les Épluche-Légumes Fous", "Les Lutins Snobés", "Les Diables Rouges du Sapin", "La Team Soupe Joumou", "Les Fondants Explosifs", "Les Huîtres Ouvertes", "Les Bûches Rebelles", "Les Rennes du Compas"];
+  const TEAMCOL = ["#c0263a", "#1d3f7a"];
+  const LETTERS = ["A", "B", "C", "D"];
+  const OPCOL = ["#c0263a", "#1d3f7a", "#b5700a", "#0d7680"];
+  const SCORED = k => k === "qcm" || k === "vf" || k === "libre" || k === "nombre";
+
+  /* ---------- vérification des réponses libres ---------- */
+  const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  function lev(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function isRight(kind, v, acc) {
+    if (kind === "nombre") return acc.some(a => parseFloat(String(v).replace(",", ".")) === parseFloat(a));
+    const x = norm(v), toks = x.split(" "), glued = toks.join("");
+    return acc.some(a0 => {
+      if (a0.includes("&")) return a0.split("&").every(w => toks.includes(norm(w)));
+      const a = norm(a0);
+      if (!a) return false;
+      if (a.length <= 3) return x === a || toks.includes(a);
+      if (x.includes(a) || glued.includes(a.replace(/ /g, ""))) return true;
+      const tol = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0;
+      return lev(x, a) <= tol || toks.some(t => lev(t, a) <= tol);
+    });
+  }
+
+  /* ---------- état ---------- */
+  const VERSION = 3;
+  const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
+  let S = null;
+  try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || S.ver !== VERSION) S = fresh();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const stat = n => (S.stats[n] = S.stats[n] || { pts: 0, ok: 0 });
+  const ranking = () => S.present.map(n => ({ n, pts: (S.stats[n] || {}).pts || 0, ok: (S.stats[n] || {}).ok || 0 })).sort((a, b) => b.pts - a.pts || b.ok - a.ok);
+
+  function pub() {
+    const p = { gid: S.gid, phase: S.phase, present: S.present, claims: S.claims, teams: S.teams, turn: S.turn, reveal: S.reveal, curTheme: S.curTheme, rank: ranking() };
+    if (S.cur) {
+      const c = Object.assign({}, S.cur);
+      delete c.correct; delete c.a; delete c.d; delete c.acc;
+      c.remain = S.cur.endsAt ? Math.max(0, S.cur.endsAt - Date.now()) : null;
+      p.cur = c;
+      p.answered = Object.keys(S.answers);
+    }
+    return p;
+  }
+  function push() { S.seq++; save(); NET.send("state", pub()); render(); }
+
+  /* ---------- messages des téléphones ---------- */
+  const teamOf = n => S.teams.findIndex(t => t.members.includes(n));
+  function joinTeam(n) {
+    if (S.teams.length === 2 && teamOf(n) < 0 && S.phase !== "lobby" && S.phase !== "teams") {
+      const t = S.teams[0].members.length <= S.teams[1].members.length ? 0 : 1; S.teams[t].members.push(n);
+    }
+  }
+  NET.on("hello", () => NET.send("state", pub()));
+  NET.on("claim", d => {
+    if (!d || !S.present.includes(d.name)) return;
+    if (S.claims[d.name] && S.claims[d.name] !== d.pid) { NET.send("state", pub()); return; }
+    for (const k of Object.keys(S.claims)) if (S.claims[k] === d.pid) delete S.claims[k];
+    S.claims[d.name] = d.pid; joinTeam(d.name); push();
+  });
+  NET.on("ans", d => {
+    if (!d || S.phase !== "question" || !S.cur || d.qid !== S.cur.qid) return;
+    if (S.claims[d.name] !== d.pid || teamOf(d.name) < 0) return;
+    if (S.cur.endsAt && Date.now() > S.cur.endsAt + 600) return;
+    S.answers[d.name] = { v: String(d.v).slice(0, 80), t: Date.now() - (S.cur.startAt || Date.now()) }; push();
+  });
+  NET.onStatus(st => { const n = $("net"); n.className = "status " + st; n.textContent = st === "ok" ? "En direct" : st === "demo" ? "Mode démo" : "Connexion perdue"; });
+  setInterval(() => { if (!$("app").hidden) NET.send("state", pub()); }, 5000);
+
+  /* ---------- équipes : seulement les joueurs connectés ---------- */
+  const connected = () => S.present.filter(n => S.claims[n]);
+  function drawTeams() {
+    const pl = shuffle(connected());
+    if (pl.length < 2) return;
+    S.present = S.present.filter(n => S.claims[n]);
+    const names = shuffle(TEAMNAMES).slice(0, 2);
+    const half = Math.ceil(pl.length / 2);
+    S.teams = [0, 1].map(i => ({ name: names[i], color: TEAMCOL[i], members: i ? pl.slice(half) : pl.slice(0, half), score: 0 }));
+    S.turn = Math.floor(Math.random() * 2);
+    S.phase = "teams"; push();
+  }
+  function addLate(n) { if (!S.present.includes(n)) S.present.push(n); push(); }
+
+  /* ---------- thèmes : on termine un thème avant d'en choisir un autre ---------- */
+  const theme = name => Q.themes.find(t => t.name === name);
+  const left = name => { const th = theme(name) || Q[name]; return th.qs.length - (S.done[name] || 0); };
+  function orderFor(name) {
+    if (!S.order[name]) {
+      const th = theme(name) || Q[name];
+      const idx = th.qs.map((_, i) => i);
+      S.order[name] = theme(name) ? shuffle(idx.filter(i => !th.qs[i].h)).concat(shuffle(idx.filter(i => th.qs[i].h))) : shuffle(idx);
+    }
+    return S.order[name];
+  }
+  function ask(key, pool, kindOf) {
+    const name = pool.name, k = S.done[key] || 0, ord = orderFor(key);
+    if (k >= ord.length) return;
+    const idx = ord[k]; S.done[key] = k + 1;
+    const item = pool.qs[idx];
+    const base = { qid: key + "#" + idx + "#" + S.seq, key, theme: name, color: pool.color, n: k + 1, total: pool.qs.length, team: S.turn, startAt: Date.now() };
+    const kd = kindOf(item);
+    let cur;
+    if (kd === "qcm" || kd === "vf") cur = { kind: kd, q: item.q, opts: kd === "vf" ? ["Vrai", "Faux"] : shuffle(item.opts), hard: !!item.h, correct: item.opts[0], a: item.a, d: item.d };
+    else if (kd === "libre" || kd === "nombre") cur = { kind: kd, q: item.q, hard: !!item.h, acc: item.acc, a: item.a, d: item.d };
+    else if (kd === "qui") cur = { kind: "qui", q: item, opts: S.present.slice() };
+    else if (kd === "defi") cur = { kind: "defi", q: item };
+    else cur = { kind: "depart", q: item.q, a: item.a, d: item.d, correct: item.a };
+    cur.dur = kd === "defi" ? null : SECS(kd);
+    cur.endsAt = cur.dur ? Date.now() + cur.dur : null;
+    S.cur = Object.assign(base, cur);
+    S.answers = {}; S.over = {}; S.reveal = null; S.phase = "question"; push();
+  }
+  const nextInTheme = () => { const th = theme(S.curTheme); if (th && left(th.name) > 0) ask(th.name, th, it => it.k); };
+  function startTheme(name) { S.curTheme = name; nextInTheme(); }
+  function inter(kind) { ask(kind, Q[kind], () => kind); }
+  function cancelQ() { if (S.cur) S.done[S.cur.key] = Math.max(0, (S.done[S.cur.key] || 1) - 1); S.cur = null; S.answers = {}; S.phase = "hub"; push(); }
+
+  /* ---------- correction et points ---------- */
+  function compute() {
+    const c = S.cur, A = {}, T = {};
+    for (const [n, x] of Object.entries(S.answers)) { A[n] = x.v; T[n] = x.t; }
+    const R = { kind: c.kind, results: {}, pts: {}, gains: [0, 0], bonus: [0, 0], counts: {}, given: A, times: T, a: c.a, d: c.d };
+    for (const v of Object.values(A)) R.counts[v] = (R.counts[v] || 0) + 1;
+    const maxSize = Math.max(1, ...S.teams.map(t => t.members.length));
+    const scale = t => maxSize / (t.members.length || 1);
+    const players = S.teams.flatMap(t => t.members);
+    if (SCORED(c.kind)) {
+      const base = c.hard ? 3 : 2, dur = c.dur || SECS(c.kind);
+      R.correct = c.correct;
+      for (const n of players) {
+        let ok = !(n in A) ? null : (c.kind === "libre" || c.kind === "nombre") ? isRight(c.kind, A[n], c.acc) : A[n] === c.correct;
+        if (ok !== null && n in S.over) ok = S.over[n];
+        R.results[n] = ok;
+        R.pts[n] = ok === null ? -1 : ok ? base * (0.5 + 0.5 * Math.max(0, 1 - T[n] / dur)) : 0;
+      }
+      S.teams.forEach((t, i) => {
+        R.bonus[i] = t.members.length && t.members.every(n => R.results[n] === true) ? 1 : 0;
+        R.gains[i] = t.members.reduce((s, n) => s + R.pts[n], 0) * scale(t) + R.bonus[i];
+      });
+      const fast = players.filter(n => R.results[n] === true).sort((a, b) => T[a] - T[b])[0];
+      if (fast) R.fast = { n: fast, s: T[fast] / 1000 };
+    } else if (c.kind === "qui") {
+      const max = Math.max(0, ...Object.values(R.counts));
+      R.top = max ? Object.keys(R.counts).filter(k => R.counts[k] === max) : [];
+      for (const n of players) { R.results[n] = n in A ? R.top.includes(A[n]) : null; R.pts[n] = R.results[n] ? 1 : 0; }
+      S.teams.forEach((t, i) => { R.gains[i] = t.members.reduce((s, n) => s + R.pts[n], 0) * scale(t); });
+    } else if (c.kind === "depart") {
+      const target = parseFloat(c.correct);
+      let best = Infinity;
+      for (const v of Object.values(A)) { const x = Math.abs(parseFloat(v) - target); if (!isNaN(x) && x < best) best = x; }
+      R.top = Object.keys(A).filter(n => Math.abs(parseFloat(A[n]) - target) === best);
+      for (const n of players) { R.results[n] = n in A ? R.top.includes(n) : null; R.pts[n] = R.results[n] ? 1 : 0; }
+      S.teams.forEach((t, i) => { if (t.members.some(n => R.top.includes(n))) R.gains[i] = 1; });
+    }
+    return R;
+  }
+  function apply(R, sign) {
+    S.teams.forEach((t, i) => t.score += sign * (R.gains[i] || 0));
+    for (const [n, p] of Object.entries(R.pts || {})) { stat(n).pts += sign * p; if (R.results[n] === true && SCORED(R.kind)) stat(n).ok += sign; }
+  }
+  function reveal() { if (!S.cur) return; const R = compute(); apply(R, 1); S.reveal = R; S.cur.endsAt = null; S.phase = "reveal"; push(); }
+  function flip(n) {
+    if (!S.reveal || !SCORED(S.reveal.kind) || S.reveal.results[n] == null) return;
+    apply(S.reveal, -1); S.over[n] = !S.reveal.results[n];
+    const R = compute(); apply(R, 1); S.reveal = R; push();
+  }
+  function defiScore(pts) {
+    const t = S.cur.team, size = S.teams[t].members.length || 1;
+    const R = { kind: "defi", gains: t === 0 ? [pts, 0] : [0, pts], results: {}, pts: {} };
+    S.teams[t].members.forEach(n => R.pts[n] = pts / size);
+    apply(R, 1); S.reveal = R; S.phase = "reveal"; push();
+  }
+  function toHub(themeOver) {
+    if (themeOver) { S.curTheme = null; S.turn = 1 - S.turn; }
+    S.cur = null; S.answers = {}; S.reveal = null; S.phase = "hub"; push();
+  }
+
+  /* ---------- rendu ---------- */
+  const stage = () => $("stage"), bar = () => $("bar");
+  function scores() {
+    $("sc").innerHTML = S.teams.map((t, i) => `<div class="t${i === S.turn && S.phase === "hub" && !S.curTheme ? " turn" : ""}"><span style="width:12px;height:12px;border-radius:50%;background:${t.color}"></span>${esc(t.name)} <b>${fmt(t.score)}</b>${S.phase === "hub" ? `<button class="adj" data-adj="${i}:-1" aria-label="Retirer un point">−</button><button class="adj" data-adj="${i}:1" aria-label="Ajouter un point">+</button>` : ""}</div>`).join("");
+  }
+  function playerUrl() { return location.href.replace(/animatrice\.html.*$/, "").replace(/[#?].*$/, ""); }
+  let qrDone = "";
+  function drawQR() {
+    const el = $("qr"); if (!el) return;
+    const url = playerUrl();
+    if (qrDone === url && el.childElementCount) return;
+    el.innerHTML = ""; qrDone = url;
+    if (window.QRCode) new QRCode(el, { text: url, width: 320, height: 320, colorDark: "#14532d", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    else el.textContent = "QR code indisponible : partagez le lien ci-dessous.";
+  }
+  const demoNote = () => NET.mode === "demo" && !APERCU ? `<p class="demo">Mode démo : Supabase n'est pas encore configuré. Seuls les onglets de ce navigateur sont reliés (pratique pour tester).</p>` : "";
+  const teamCards = (hl) => `<div class="teams">${S.teams.map((x, i) => `<div class="team" style="background:${x.color}${hl && i === S.turn ? ";outline:4px solid var(--gold)" : ""}"><div class="row" style="justify-content:space-between"><h2>${esc(x.name)}</h2><span class="pts">${fmt(x.score)}</span></div><div class="mem">${x.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>`;
+  function podium() {
+    const r = ranking(); if (!r.length) return "";
+    const top = r.slice(0, 3), order = [1, 0, 2].filter(i => top[i]);
+    return `<div class="pod">${order.map(i => `<div class="pc p${i + 1}"><div class="av">${avOf(top[i].n)}</div><b>${esc(top[i].n)}</b><span>${fmt(top[i].pts)} pts</span><div class="step">${i + 1}</div></div>`).join("")}</div>
+      ${r.length > 3 ? `<ol class="rest" start="4">${r.slice(3).map(x => `<li>${esc(x.n)} <span>${fmt(x.pts)} pts</span></li>`).join("")}</ol>` : ""}`;
+  }
+
+  function render() {
+    scores();
+    const st = stage(), b = bar(), P = S.phase;
+    clearInterval(tick);
+    if (P === "lobby") {
+      const con = connected().length;
+      st.innerHTML = `${demoNote()}<div class="lob"><div class="qr"><div id="qr"></div><div class="url">${esc(playerUrl())}</div></div>
+      <div><h2 class="big">Scannez le QR code<br>et touchez <em>votre avatar</em></h2><p class="lead">Seuls les joueurs connectés seront répartis dans les équipes. Touche un avatar pour l'ajouter ou le retirer de la liste.</p>
+      <div class="fam">${FAM.filter(p => p.n !== "Huguette").map(p => { const on = S.present.includes(p.n), cl = S.claims[p.n]; return `<button class="fp ${on ? "on" : "off"} ${cl ? "ok" : ""}" data-tog="${esc(p.n)}"><div class="av">${av(p)}</div><div class="n">${esc(p.n)}</div><div class="st">${on ? (cl ? "✓ connecté" : "en attente…") : "absent"}</div>${cl ? `<span class="free" data-free="${esc(p.n)}">libérer</span>` : ""}</button>`; }).join("")}</div></div></div>`;
+      drawQR();
+      b.innerHTML = `<span class="small" style="align-self:center">${con} connecté${con > 1 ? "s" : ""} sur ${S.present.length}</span><button class="btn gold" data-act="teams" ${con < 2 ? "disabled" : ""}>🎲 Tirer les équipes avec les ${con} connecté${con > 1 ? "s" : ""}</button><button class="btn ghost" data-act="reset">Nouvelle partie</button>`;
+    } else if (P === "teams") {
+      st.innerHTML = `<h2 class="big pop" style="text-align:center;margin-bottom:22px">Les équipes sont <em>tirées&nbsp;!</em></h2><div class="teams">${S.teams.map((t, i) => `<div class="team pop" style="background:${t.color};animation-delay:${i * .3}s"><h2>${esc(t.name)}</h2><div class="mem">${t.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>`;
+      b.innerHTML = `<button class="btn ghost" data-act="teams">🎲 Re-tirer</button><button class="btn ghost" data-act="rename">Autres noms</button><button class="btn ghost" data-act="lobby">Retour</button><button class="btn gold" data-act="start">C'est parti&nbsp;!</button>`;
+    } else if (P === "hub") {
+      const t = S.teams[S.turn], cur = S.curTheme && theme(S.curTheme) && left(S.curTheme) > 0 ? theme(S.curTheme) : null;
+      if (S.curTheme && !cur) S.curTheme = null;
+      const head = cur
+        ? `<h2 class="big">Thème en cours : <em>${esc(cur.name)}</em></h2><p class="lead">Question ${(S.done[cur.name] || 0) + 1} sur ${cur.qs.length}. On termine le thème avant d'en choisir un autre.</p><button class="btn gold xl" data-act="nextq">Question suivante ➜</button>`
+        : `<h2 class="big"><em>${esc(t ? G(t.name).a : "")}</em> de choisir un thème</h2>`;
+      st.innerHTML = `<div class="hubg"><div>${teamCards(!cur)}<div style="margin-top:24px">${head}</div>
+      <div class="themes">${Q.themes.map(th => { const l = left(th.name); return `<button class="th" style="background:${th.color}" data-th="${esc(th.name)}" ${l && !cur ? "" : "disabled"}>${esc(th.name)}<small>${l ? `${l} question${l > 1 ? "s" : ""}` : "terminé ✓"}</small></button>`; }).join("")}</div>
+      <h3 class="sub">Intermèdes, à tout moment</h3><div class="themes">
+      <button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>Tout le monde vote</small></button>
+      <button class="th" style="background:${Q.defi.color}" data-k="defi" ${left("defi") ? "" : "disabled"}>Défi rigolo<small>${esc(t ? t.name : "")} ${t && G(t.name).pl ? "jouent" : "joue"}</small></button></div></div>
+      <aside class="rk"><h3>Classement des joueurs</h3>${podium()}</aside></div>`;
+      const absent = FAM.filter(p => p.n !== "Huguette" && !S.present.includes(p.n));
+      b.innerHTML = `${cur ? `<button class="btn ghost" data-act="drop">Abandonner ce thème</button>` : `<button class="btn gold" data-act="rand">🎲 Thème au hasard</button>`}<button class="btn ghost" data-k="depart">Départage</button>${absent.length ? `<select id="late" class="btn ghost" style="background:transparent;color:#fff"><option value="">+ Ajouter un joueur…</option>${absent.map(p => `<option>${esc(p.n)}</option>`).join("")}</select>` : ""}<button class="btn red" data-act="end">🏆 Fin de partie</button>`;
+    } else if (P === "question" || P === "reveal") {
+      renderQ(st, b);
+    } else if (P === "end") {
+      const order = S.teams.slice().sort((a, b) => b.score - a.score);
+      const tie = S.teams.length === 2 && Math.abs(S.teams[0].score - S.teams[1].score) < 1e-9;
+      const [de, rest] = deSplit(order[0].name);
+      st.innerHTML = `<h2 class="big pop" style="text-align:center">${tie ? "Égalité parfaite&nbsp;! Place au <em>départage</em>" : `Victoire ${esc(de)} <em>${esc(rest)}</em>&nbsp;!`}</h2>
+      <div class="podium" style="margin-top:24px">${order.map((t, k) => `<div class="team pop" style="background:${t.color};animation-delay:${k * .25}s"><div class="row" style="justify-content:space-between"><h2>${k || tie ? "" : "🏆 "}${esc(t.name)}</h2><span class="pts">${fmt(t.score)}</span></div><div class="mem">${t.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>
+      <h2 style="margin-top:30px;font-size:28px;color:var(--gold)">Le podium des joueurs</h2>${podium()}`;
+      b.innerHTML = `${tie ? `<button class="btn gold" data-k="depart">Carte de départage</button>` : ""}<button class="btn ghost" data-act="hub">Revenir au jeu</button>`;
+    }
+  }
+
+  let tick = null;
+  function renderQ(st, b) {
+    const c = S.cur, R = S.reveal, P = S.phase;
+    if (!c) { S.phase = "hub"; return render(); }
+    const secs = c.dur ? Math.round(c.dur / 1000) : 0;
+    const typ = { qcm: "Choix multiple", vf: "Vrai ou faux", libre: "Réponse à écrire", nombre: "Réponse en chiffres", qui: "Vote", depart: "Réponse en chiffres", defi: "Défi" }[c.kind];
+    const head = `<div class="qhead"><span class="qband" style="background:${c.color}">${esc(c.theme)} · ${c.n}/${c.total}</span><span class="pill" style="background:rgba(255,255,255,.14);color:#fff">${typ}</span>${secs ? `<span class="pill" style="background:#fff;color:var(--ink)">⏱ ${secs} s pour répondre</span>` : ""}${c.hard ? `<span class="pill hard">★ difficile · 3 pts</span>` : ""}${c.kind === "defi" ? `<span class="pill" style="background:${S.teams[c.team].color}">${esc(S.teams[c.team].name)} ${G(S.teams[c.team].name).pl ? "jouent" : "joue"}</span>` : ""}</div>`;
+    const answered = Object.keys(S.answers);
+    const players = S.teams.flatMap(t => t.members);
+    let body = "";
+    if (c.kind === "qcm" || c.kind === "vf") {
+      body = `<div class="opts">${c.opts.map((o, i) => { const cls = P === "reveal" ? (o === c.correct ? "good" : "bad") : ""; const cnt = P === "reveal" ? `<span class="cnt">${R.counts[o] || 0} vote${(R.counts[o] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${cls}"><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}${cnt}</div>`; }).join("")}</div>`;
+    } else if (c.kind === "qui") {
+      body = `<div class="vote">${c.opts.map(n => { const top = P === "reveal" && R.top.includes(n); const cnt = P === "reveal" ? `<span class="small" style="color:#fff">${R.counts[n] || 0} vote${(R.counts[n] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${top ? "good" : P === "reveal" ? "bad" : ""}"><div class="av">${avOf(n)}</div>${esc(n)}${cnt}</div>`; }).join("")}</div>`;
+    } else if ((c.kind === "libre" || c.kind === "nombre" || c.kind === "depart") && P === "question") {
+      body = `<p class="lead">${c.kind === "libre" ? "Chacun écrit sa réponse sur son téléphone." : "Chacun tape un nombre sur son téléphone."}${c.kind === "depart" ? " La réponse la plus proche gagne." : ""}</p>`;
+    } else if (c.kind === "defi" && P === "question") {
+      body = `<p class="lead">L'autre équipe donne une note de 0 à 3 points.</p>`;
+    }
+    const timer = c.endsAt && P === "question" ? `<div class="trow"><div class="timer"><span id="tbar" style="width:100%"></span></div><span class="tnum" id="tsec"></span></div>` : "";
+    const whoRow = P === "question" && c.kind !== "defi" ? `<div class="who">${players.map(n => `<div class="w ${answered.includes(n) ? "done" : ""}"><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div>` : "";
+    let after = "";
+    if (P === "reveal" && R) {
+      if (R.a && R.kind !== "qui" && R.kind !== "defi") after += `<div class="ans pop">Réponse : <b>${esc(R.a)}</b> ${esc(R.d || "")}</div>`;
+      if (R.kind === "qui") after += `<div class="ans pop">${R.top.length ? `Le plus désigné : <b>${R.top.map(esc).join(" et ")}</b>` : "Personne n'a voté&nbsp;!"}</div>`;
+      if (R.kind !== "defi") after += table(R, c);
+      after += `<div class="gains">${S.teams.map((t, i) => `<div style="background:${t.color}">${esc(t.name)} : ${sgn(R.gains[i] || 0)}${R.bonus && R.bonus[i] ? " (bonus unanimité&nbsp;!)" : ""}</div>`).join("")}${R.fast ? `<div style="background:#3a2600;color:var(--gold)">⚡ Plus rapide : ${esc(R.fast.n)} (${fmt(R.fast.s)} s)</div>` : ""}</div>`;
+    }
+    st.innerHTML = `${head}<div class="qtext">${esc(c.q)}</div>${body}${timer}${whoRow}${after}`;
+    if (P === "question") {
+      if (c.kind === "defi") b.innerHTML = `<span class="small" style="align-self:center">Note de l'autre équipe :</span><div class="ptsbtn">${[0, 1, 2, 3].map(p => `<button class="btn gold" data-defi="${p}">${p}</button>`).join("")}</div><button class="btn ghost" data-act="cancel">Annuler</button>`;
+      else b.innerHTML = `<span class="small" style="align-self:center">${answered.length}/${players.length} réponses</span><button class="btn ghost" data-act="plus">+10 s</button><button class="btn ghost" data-act="cancel">Annuler la question</button><button class="btn gold" data-act="reveal">Révéler la réponse</button>`;
+    } else {
+      const inTheme = S.curTheme && c.theme === S.curTheme;
+      const more = inTheme && left(S.curTheme) > 0;
+      b.innerHTML = inTheme
+        ? (more ? `<button class="btn ghost" data-act="hub">Voir les scores</button><button class="btn gold" data-act="nextq">Question suivante ➜</button>` : `<button class="btn gold" data-act="themeover">Thème terminé&nbsp;! Choisir le suivant ➜</button>`)
+        : `<button class="btn gold" data-act="hub">Continuer ➜</button>`;
+      if (SCORED(c.kind) && (c.kind === "libre" || c.kind === "nombre")) b.insertAdjacentHTML("afterbegin", `<span class="small" style="align-self:center">Touche ✓ ou ✗ pour corriger une réponse</span>`);
+    }
+    if (P === "reveal") { const el = st.querySelector(".gains"); if (el) setTimeout(() => el.scrollIntoView({ block: "end", behavior: "smooth" }), 400); }
+    if (P === "question" && c.endsAt) {
+      const total = c.dur;
+      const up = () => { const r = Math.max(0, c.endsAt - Date.now()); const tb = $("tbar"), ts = $("tsec"); if (tb) tb.style.width = Math.min(100, r / total * 100) + "%"; if (ts) ts.textContent = r > 0 ? Math.ceil(r / 1000) + " s" : "Temps écoulé"; if (!r) clearInterval(tick); };
+      up(); tick = setInterval(up, 250);
+    }
+  }
+  /* qui a répondu quoi, équipe par équipe */
+  function table(R, c) {
+    const canFix = c.kind === "libre" || c.kind === "nombre";
+    return `<div class="rt">${S.teams.map(t => `<div class="rcol"><h3 style="color:${t.color === "#1d3f7a" ? "#9db8ff" : "#ff9aa6"}">${esc(t.name)}</h3>${t.members.map(n => {
+      const r = R.results[n], has = n in R.given, ans = has ? R.given[n] : "—";
+      const mark = r === true ? `<span class="mk y">✓</span>` : r === false ? `<span class="mk n">✗</span>` : `<span class="mk z">⏱</span>`;
+      const pts = R.pts && n in R.pts ? `<span class="rp ${R.pts[n] < 0 ? "neg" : ""}">${sgn(R.pts[n])}</span>` : "";
+      const time = has && R.times && R.times[n] != null ? `<span class="rtm">${fmt(R.times[n] / 1000)} s</span>` : `<span class="rtm">${has ? "" : "pas répondu"}</span>`;
+      return `<div class="rl"><div class="av">${avOf(n)}</div><b>${esc(n)}</b><span class="ra">${esc(ans)}</span>${time}${canFix && has ? `<button class="fix" data-flip="${esc(n)}" aria-label="Corriger la réponse de ${esc(n)}">${mark}</button>` : mark}${pts}</div>`;
+    }).join("")}</div>`).join("")}</div>`;
+  }
+
+  /* ---------- actions ---------- */
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-act],[data-tog],[data-free],[data-th],[data-k],[data-defi],[data-adj],[data-flip]");
+    if (!t || $("app").hidden) return;
+    if (t.dataset.free) { e.stopPropagation(); delete S.claims[t.dataset.free]; return push(); }
+    if (t.dataset.tog) { const n = t.dataset.tog; S.present = S.present.includes(n) ? S.present.filter(x => x !== n) : S.present.concat(n); return push(); }
+    if (t.dataset.flip) return flip(t.dataset.flip);
+    if (t.dataset.th) return startTheme(t.dataset.th);
+    if (t.dataset.k) return inter(t.dataset.k);
+    if (t.dataset.defi) return defiScore(+t.dataset.defi);
+    if (t.dataset.adj) { const [i, d] = t.dataset.adj.split(":").map(Number); S.teams[i].score += d; return push(); }
+    const a = t.dataset.act;
+    if (a === "teams") drawTeams();
+    else if (a === "rename") { const nm = shuffle(TEAMNAMES.filter(x => !S.teams.some(t => t.name === x))).slice(0, 2); S.teams.forEach((t, i) => t.name = nm[i]); push(); }
+    else if (a === "lobby") { S.phase = "lobby"; push(); }
+    else if (a === "start" || a === "hub") toHub(false);
+    else if (a === "nextq") nextInTheme();
+    else if (a === "themeover") toHub(true);
+    else if (a === "drop") toHub(true);
+    else if (a === "rand") { const list = Q.themes.filter(th => left(th.name)); if (list.length) startTheme(list[Math.floor(Math.random() * list.length)].name); }
+    else if (a === "reveal") reveal();
+    else if (a === "plus") { if (S.cur && S.cur.endsAt) { S.cur.endsAt = Math.max(S.cur.endsAt, Date.now()) + 10000; S.cur.dur += 10000; push(); } }
+    else if (a === "cancel") cancelQ();
+    else if (a === "end") { S.phase = "end"; S.cur = null; push(); }
+    else if (a === "reset") { if (t.dataset.sure) { S = fresh(); push(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour tout effacer"; } }
+  });
+  document.addEventListener("change", e => { if (e.target.id === "late" && e.target.value) addLate(e.target.value); });
+
+  /* ---------- code secret ---------- */
+  function open() { $("gate").hidden = true; $("app").hidden = false; render(); NET.send("state", pub()); }
+  if (APERCU) open();
+  else { try { if (sessionStorage.getItem("quiz-host-ok") === C.room) open(); } catch (e) {} }
+  $("gf").addEventListener("submit", e => {
+    e.preventDefault();
+    if ($("pin").value.trim() === String(C.hostPin)) { try { sessionStorage.setItem("quiz-host-ok", C.room); } catch (x) {} open(); }
+    else $("gerr").hidden = false;
+  });
+})();
