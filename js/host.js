@@ -49,14 +49,15 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 8;
+  const VERSION = 9;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || S.ver !== VERSION) S = fresh();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const stat = n => (S.stats[n] = S.stats[n] || { pts: 0, ok: 0 });
-  const ranking = () => S.present.map(n => ({ n, pts: (S.stats[n] || {}).pts || 0, ok: (S.stats[n] || {}).ok || 0 })).sort((a, b) => b.pts - a.pts || b.ok - a.ok);
+  const players = () => S.teams.length ? S.teams.flatMap(t => t.members) : S.present.filter(n => S.claims[n]);
+  const ranking = () => players().map(n => ({ n, pts: (S.stats[n] || {}).pts || 0, ok: (S.stats[n] || {}).ok || 0 })).sort((a, b) => b.pts - a.pts || b.ok - a.ok);
 
   function pub() {
     const p = { gid: S.gid, phase: S.phase, round: S.round, paused: S.paused, present: S.present, claims: S.claims, teams: S.teams, turn: S.turn, reveal: S.reveal, curTheme: S.curTheme, rank: ranking() };
@@ -74,7 +75,7 @@
   /* ---------- messages des téléphones ---------- */
   const teamOf = n => S.teams.findIndex(t => t.members.includes(n));
   function joinTeam(n) {
-    if (S.teams.length === 2 && teamOf(n) < 0 && S.phase !== "lobby" && S.phase !== "teams") {
+    if (S.teams.length === 2 && teamOf(n) < 0 && S.phase !== "lobby") {
       const t = S.teams[0].members.length <= S.teams[1].members.length ? 0 : 1; S.teams[t].members.push(n);
     }
   }
@@ -99,7 +100,6 @@
   function drawTeams() {
     const pl = shuffle(connected());
     if (pl.length < 2) return;
-    S.present = S.present.filter(n => S.claims[n]);
     const names = shuffle(TEAMNAMES).slice(0, 2);
     const half = Math.ceil(pl.length / 2);
     S.teams = [0, 1].map(i => ({ name: names[i], color: TEAMCOL[i], members: i ? pl.slice(half) : pl.slice(0, half), score: 0 }));
@@ -151,7 +151,7 @@
     let cur;
     if (kd === "qcm" || kd === "vf") cur = { kind: kd, q: item.q, opts: kd === "vf" ? ["Vrai", "Faux"] : shuffle(item.opts), av: !!item.av, hard: !!item.h, correct: item.ok || [item.opts[0]], a: item.a, d: item.d };
     else if (kd === "libre" || kd === "nombre") cur = { kind: kd, q: item.q, hard: !!item.h, acc: item.acc, a: item.a, d: item.d };
-    else if (kd === "qui") cur = { kind: "qui", q: item, opts: S.present.slice() };
+    else if (kd === "qui") cur = { kind: "qui", q: item, opts: players() };
     else if (kd === "defi") cur = { kind: "defi", q: item };
     else cur = { kind: "depart", q: item.q, a: item.a, d: item.d, correct: item.a };
     cur.dur = kd === "defi" ? null : SECS(kd);
