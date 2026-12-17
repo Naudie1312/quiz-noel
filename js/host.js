@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 9;
+  const VERSION = 10;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -290,7 +290,7 @@
       <div class="themes">${Q.themes.map(th => { const l = left(th.name); return `<button class="th" style="background:${th.color}" data-th="${esc(th.name)}" ${l && !cur ? "" : "disabled"}>${esc(th.name)}<small>${l ? `${l} question${l > 1 ? "s" : ""} dans cette manche` : remAll(th.name) ? "joué ✓ (manche suivante)" : "terminé ✓"}</small></button>`; }).join("")}</div>
       <h3 class="sub">Intermèdes, à tout moment</h3><div class="themes">
       <button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>Tout le monde vote</small></button>
-      <button class="th" style="background:${Q.defi.color}" data-k="defi" ${left("defi") ? "" : "disabled"}>Défi rigolo<small>${esc(t ? t.name : "")} ${t && G(t.name).pl ? "jouent" : "joue"}</small></button></div></div>
+      ${Q.defi.qs.length ? "" : "<!--"}<button class="th" style="background:${Q.defi.color}" data-k="defi" ${left("defi") ? "" : "disabled"}>Défi rigolo<small>${esc(t ? t.name : "")} ${t && G(t.name).pl ? "jouent" : "joue"}</small></button>${Q.defi.qs.length ? "" : "-->"}</div></div>
       <aside class="rk"><h3>Classement des joueurs</h3>${podium()}</aside></div>`;
       const absent = FAM.filter(p => p.n !== "Huguette" && !S.present.includes(p.n));
       b.innerHTML = `${cur ? `<button class="btn ghost" data-act="drop">Abandonner ce thème</button>` : `<button class="btn gold" data-act="rand">🎲 Thème au hasard</button>`}<button class="btn ghost" data-k="depart">Départage</button>${absent.length ? `<select id="late" class="btn ghost" style="background:transparent;color:#fff"><option value="">+ Ajouter un joueur…</option>${absent.map(p => `<option>${esc(p.n)}</option>`).join("")}</select>` : ""}<button class="btn red" data-act="end">🏆 Fin de partie</button>`;
