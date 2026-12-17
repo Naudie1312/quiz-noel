@@ -40,6 +40,7 @@ const HAIR_FRONT={
  grey:`<path d="M30 58 Q34 42 60 42 Q86 42 90 58 Q80 50 60 50 Q40 50 30 58Z" fill="#d8d4ce"/>`
 };
 const HATS={
+ bandana:`<path d="M25 62 Q22 28 60 27 Q98 28 95 62 Q88 44 60 43 Q32 44 25 62Z" fill="#d42a35"/><g fill="#fff" opacity=".8"><circle cx="44" cy="36" r="2.2"/><circle cx="60" cy="32" r="2.2"/><circle cx="76" cy="36" r="2.2"/><circle cx="52" cy="40" r="1.8"/><circle cx="68" cy="40" r="1.8"/></g><g transform="translate(94 52)"><path d="M0 0 Q12 -6 14 4 Q6 4 0 0Z M0 0 Q10 8 4 16 Q0 8 0 0Z" fill="#d42a35"/><circle r="4" fill="#b01e2a"/></g>`,
  none:"",
  muffs:`<path d="M24 64 Q24 26 60 26 Q96 26 96 64" fill="none" stroke="#7a5af8" stroke-width="6"/><circle cx="24" cy="70" r="13" fill="#fff" stroke="#d9d0ff" stroke-width="3"/><circle cx="96" cy="70" r="13" fill="#fff" stroke="#d9d0ff" stroke-width="3"/><path d="M19 66 l10 8 M29 66 l-10 8 M91 66 l10 8 M101 66 l-10 8" stroke="#c0263a" stroke-width="2.5" stroke-linecap="round"/>`,
  santa:`<path d="M26 50 Q40 8 84 16 Q100 22 98 44 Z" fill="#c0263a"/><circle cx="98" cy="46" r="8" fill="#fff"/><rect x="22" y="40" width="76" height="14" rx="7" fill="#fff"/>`,
@@ -94,5 +95,5 @@ function avatar(p){
 
 
 const ALL=[...P,GUEST,...ABS].map(p=>({...p}));
-window.FAMILY=ALL;window.avatar=avatar;
+window.FAMILY=ALL;window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
 })();

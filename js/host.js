@@ -3,7 +3,7 @@
   const C = window.QUIZ_CONFIG, Q = window.QUIZ, FAM = window.FAMILY, av = window.avatar;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const person = n => FAM.find(p => p.n === n);
+  const person = n => FAM.find(p => p.n === n) || (window.EXTRA_PEOPLE || []).find(p => p.n === n);
   const avOf = n => (person(n) ? av(person(n)) : "");
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmt = x => (Math.round(x * 10) / 10).toString().replace(".", ",");
@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 11;
+  const VERSION = 12;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -159,7 +159,7 @@
     let cur;
     if (kd === "qcm" || kd === "vf") cur = { kind: kd, q: item.q, opts: kd === "vf" ? ["Vrai", "Faux"] : shuffle(item.opts), av: !!item.av, hard: !!item.h, correct: item.ok || [item.opts[0]], a: item.a, d: item.d };
     else if (kd === "libre" || kd === "nombre") cur = { kind: kd, q: item.q, hard: !!item.h, acc: item.acc, a: item.a, d: item.d };
-    else if (kd === "qui") cur = { kind: "qui", q: item, opts: players() };
+    else if (kd === "qui") cur = item.txt ? { kind: "qui", txt: 1, q: item.q, opts: item.txt.slice(), d: item.d || "" } : { kind: "qui", q: item.q || item, opts: quiOpts(item.fix || []) };
     else if (kd === "defi") cur = { kind: "defi", q: item };
     else cur = { kind: "depart", q: item.q, a: item.a, d: item.d, correct: item.a };
     cur.dur = kd === "defi" ? null : SECS(kd);
@@ -169,6 +169,15 @@
   }
   const nextInTheme = () => { const th = theme(S.curTheme); if (th && left(th.name) > 0) ask(th.name, th, it => it.k); };
   function startTheme(name) { S.curTheme = name; nextInTheme(); }
+  /* choix du vote : les personnes imposées + les membres de la famille les moins proposés jusqu'ici */
+  function quiOpts(fix) {
+    S.quiSeen = S.quiSeen || {};
+    const all = FAM.map(p => p.n).filter(n => !fix.includes(n));
+    const pick = shuffle(all).sort((a, b) => (S.quiSeen[a] || 0) - (S.quiSeen[b] || 0)).slice(0, Math.max(0, 6 - fix.length));
+    const opts = shuffle([...fix, ...pick]);
+    opts.forEach(n => { S.quiSeen[n] = (S.quiSeen[n] || 0) + 1; });
+    return opts;
+  }
   function inter(kind) { ask(kind, Q[kind], () => kind); }
   function cancelQ() { if (S.cur) { S.done[S.cur.key] = Math.max(0, (S.done[S.cur.key] || 1) - 1); if (theme(S.cur.key)) S.rdone[S.cur.key] = Math.max(0, (S.rdone[S.cur.key] || 1) - 1); } S.cur = null; S.answers = {}; S.phase = "hub"; push(); }
 
@@ -325,7 +334,7 @@
       st.innerHTML = `<div class="hubg"><div>${teamCards(!cur)}<div style="margin-top:24px">${head}</div>
       <div class="themes">${Q.themes.map(th => { const l = left(th.name); return `<button class="th" style="background:${th.color}" data-th="${esc(th.name)}" ${l && !cur ? "" : "disabled"}>${esc(th.name)}<small>${l ? `${l} question${l > 1 ? "s" : ""} dans cette manche` : remAll(th.name) ? "joué ✓ (manche suivante)" : "terminé ✓"}</small></button>`; }).join("")}</div>
       <h3 class="sub">Intermèdes, à tout moment</h3><div class="themes">
-      <button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>Tout le monde vote</small></button>
+      <button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>${left("qui") ? `Tout le monde vote · ${left("qui")} restante${left("qui") > 1 ? "s" : ""}` : "terminé ✓"}</small></button>
       ${Q.defi.qs.length ? "" : "<!--"}<button class="th" style="background:${Q.defi.color}" data-k="defi" ${left("defi") ? "" : "disabled"}>Défi rigolo<small>${esc(t ? t.name : "")} ${t && G(t.name).pl ? "jouent" : "joue"}</small></button>${Q.defi.qs.length ? "" : "-->"}</div></div>
       <aside class="rk"><h3>Classement des joueurs</h3>${podium()}</aside></div>`;
       const absent = FAM.filter(p => p.n !== "Huguette" && !S.present.includes(p.n));
@@ -357,6 +366,8 @@
       body = `<div class="vote">${c.opts.map(n => { const cls = P === "reveal" ? (c.correct.includes(n) ? "good" : "bad") : ""; const cnt = P === "reveal" ? `<span class="small" style="color:#fff">${R.counts[n] || 0} vote${(R.counts[n] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${cls}"><div class="av">${avOf(n)}</div>${esc(n)}${cnt}</div>`; }).join("")}</div>`;
     } else if (c.kind === "qcm" || c.kind === "vf") {
       body = `<div class="opts">${c.opts.map((o, i) => { const cls = P === "reveal" ? (c.correct.includes(o) ? "good" : "bad") : ""; const cnt = P === "reveal" ? `<span class="cnt">${R.counts[o] || 0} vote${(R.counts[o] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${cls}"><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}${cnt}</div>`; }).join("")}</div>`;
+    } else if (c.kind === "qui" && c.txt) {
+      body = `<div class="opts">${c.opts.map((o, i) => { const top = P === "reveal" && R.top.includes(o); const cnt = P === "reveal" ? `<span class="cnt">${R.counts[o] || 0} vote${(R.counts[o] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${top ? "good" : P === "reveal" ? "bad" : ""}"><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}${cnt}</div>`; }).join("")}</div>`;
     } else if (c.kind === "qui") {
       body = `<div class="vote">${c.opts.map(n => { const top = P === "reveal" && R.top.includes(n); const cnt = P === "reveal" ? `<span class="small" style="color:#fff">${R.counts[n] || 0} vote${(R.counts[n] || 0) > 1 ? "s" : ""}</span>` : ""; return `<div class="op ${top ? "good" : P === "reveal" ? "bad" : ""}"><div class="av">${avOf(n)}</div>${esc(n)}${cnt}</div>`; }).join("")}</div>`;
     } else if ((c.kind === "libre" || c.kind === "nombre" || c.kind === "depart") && P === "question") {
@@ -369,7 +380,7 @@
     let after = "";
     if (P === "reveal" && R) {
       if (R.a && R.kind !== "qui" && R.kind !== "defi") after += `<div class="ans pop">Réponse : <b>${esc(R.a)}</b> ${esc(R.d || "")}</div>`;
-      if (R.kind === "qui") after += `<div class="ans pop">${R.top.length ? `Le plus désigné : <b>${R.top.map(esc).join(" et ")}</b>` : "Personne n'a voté&nbsp;!"}</div>`;
+      if (R.kind === "qui") after += `<div class="ans pop">${R.top.length ? `${c.txt ? "La famille a choisi" : "Le plus désigné"} : <b>${R.top.map(esc).join(" et ")}</b>` : "Personne n'a voté&nbsp;!"}${c.d ? ` <span class="small">${esc(c.d)}</span>` : ""}</div>`;
       if (R.kind !== "defi") after += table(R, c);
       after += `<div class="gains">${S.teams.map((t, i) => `<div style="background:${t.color}">${esc(t.name)} : ${sgn(R.gains[i] || 0)}${R.bonus && R.bonus[i] ? " (bonus unanimité&nbsp;!)" : ""}</div>`).join("")}${R.fast ? `<div style="background:#3a2600;color:var(--gold)">⚡ Plus rapide : ${esc(R.fast.n)} (${fmt(R.fast.s)} s)</div>` : ""}</div>`;
     }

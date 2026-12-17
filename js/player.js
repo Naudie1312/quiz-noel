@@ -3,7 +3,7 @@
   const C = window.QUIZ_CONFIG, FAM = window.FAMILY, av = window.avatar;
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const person = n => FAM.find(p => p.n === n);
+  const person = n => FAM.find(p => p.n === n) || (window.EXTRA_PEOPLE || []).find(p => p.n === n);
   const avOf = n => (person(n) ? av(person(n)) : "");
   const G = n => /^Les /.test(n) ? { pl: true } : {};
   const fmt = x => (Math.round(x * 10) / 10).toString().replace(".", ",");
@@ -102,6 +102,8 @@
       body = `${tbar}<div class="vote${c.opts.length === 4 ? " four" : ""}">${c.opts.map(n => { let cls = sent === n ? "sel" : ""; if (R) cls = R.correct.includes(n) ? "good" : sent === n ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(n)}" ${playing ? "" : "disabled"}><div class="av">${avOf(n)}</div>${esc(n)}</button>`; }).join("")}</div>`;
     } else if (c.kind === "qcm" || c.kind === "vf") {
       body = `${tbar}<div class="opts">${c.opts.map((o, i) => { let cls = sent === o ? "sel" : ""; if (R) cls = R.correct.includes(o) ? "good" : sent === o ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(o)}" ${playing ? "" : "disabled"}><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}</button>`; }).join("")}</div>`;
+    } else if (c.kind === "qui" && c.txt) {
+      body = `${tbar}<div class="opts">${c.opts.map((o, i) => { let cls = sent === o ? "sel" : ""; if (R) cls = R.top.includes(o) ? "good" : sent === o ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(o)}" ${playing ? "" : "disabled"}><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}</button>`; }).join("")}</div>`;
     } else if (c.kind === "qui") {
       body = `${tbar}<div class="vote">${c.opts.map(n => { let cls = sent === n ? "sel" : ""; if (R) cls = R.top.includes(n) ? "good" : "bad"; return `<button class="op ${cls}" data-ans="${esc(n)}" ${playing ? "" : "disabled"}><div class="av">${avOf(n)}</div>${esc(n)}</button>`; }).join("")}</div>`;
     } else if (c.kind === "depart" || c.kind === "libre" || c.kind === "nombre") {
