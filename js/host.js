@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 12;
+  const VERSION = 14;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
