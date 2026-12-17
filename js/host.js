@@ -60,7 +60,7 @@
   const ranking = () => players().map(n => ({ n, pts: (S.stats[n] || {}).pts || 0, ok: (S.stats[n] || {}).ok || 0 })).sort((a, b) => b.pts - a.pts || b.ok - a.ok);
 
   function pub() {
-    const p = { gid: S.gid, phase: S.phase, round: S.round, paused: S.paused, present: S.present, claims: S.claims, teams: S.teams, turn: S.turn, reveal: S.reveal, curTheme: S.curTheme, rank: ranking() };
+    const p = { gid: S.gid, phase: S.phase, round: S.round, paused: S.paused, present: S.present, claims: S.claims, teams: S.teams, turn: S.turn, reveal: S.reveal, curTheme: S.curTheme, rank: S.nrev ? ranking() : [] };
     if (S.cur) {
       const c = Object.assign({}, S.cur);
       delete c.correct; delete c.a; delete c.d; delete c.acc;
@@ -207,7 +207,7 @@
     S.teams.forEach((t, i) => t.score += sign * (R.gains[i] || 0));
     for (const [n, p] of Object.entries(R.pts || {})) { stat(n).pts += sign * p; if (R.results[n] === true && SCORED(R.kind)) stat(n).ok += sign; }
   }
-  function reveal() { if (!S.cur) return; const R = compute(); apply(R, 1); S.reveal = R; S.cur.endsAt = null; S.phase = "reveal"; push(); }
+  function reveal() { if (!S.cur) return; const R = compute(); apply(R, 1); S.nrev = (S.nrev || 0) + 1; S.reveal = R; S.cur.endsAt = null; S.phase = "reveal"; push(); }
   function flip(n) {
     if (!S.reveal || !SCORED(S.reveal.kind) || S.reveal.results[n] == null) return;
     apply(S.reveal, -1); S.over[n] = !S.reveal.results[n];
@@ -217,7 +217,7 @@
     const t = S.cur.team, size = S.teams[t].members.length || 1;
     const R = { kind: "defi", gains: t === 0 ? [pts, 0] : [0, pts], results: {}, pts: {} };
     S.teams[t].members.forEach(n => R.pts[n] = pts / size);
-    apply(R, 1); S.reveal = R; S.phase = "reveal"; push();
+    apply(R, 1); S.nrev = (S.nrev || 0) + 1; S.reveal = R; S.phase = "reveal"; push();
   }
   function togglePause() {
     const c = S.cur, now = Date.now();
@@ -256,7 +256,7 @@
   const demoNote = () => NET.mode === "demo" && !APERCU ? `<p class="demo">Mode démo : Supabase n'est pas encore configuré. Seuls les onglets de ce navigateur sont reliés (pratique pour tester).</p>` : "";
   const teamCards = (hl) => `<div class="teams">${S.teams.map((x, i) => `<div class="team" style="background:${x.color}${hl && i === S.turn ? ";outline:4px solid var(--gold)" : ""}"><div class="row" style="justify-content:space-between"><h2>${esc(x.name)}</h2><span class="pts">${fmt(x.score)}</span></div><div class="mem">${x.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>`;
   function podium() {
-    const r = ranking(); if (!r.length) return "";
+    const r = ranking(); if (!r.length || !S.nrev) return `<p class="small">Le classement apparaîtra après la première question.</p>`;
     const top = r.slice(0, 3), order = [1, 0, 2].filter(i => top[i]);
     return `<div class="pod">${order.map(i => `<div class="pc p${i + 1}"><div class="av">${avOf(top[i].n)}</div><b>${esc(top[i].n)}</b><span>${fmt(top[i].pts)} pts</span><div class="step">${i + 1}</div></div>`).join("")}</div>
       ${r.length > 3 ? `<ol class="rest" start="4">${r.slice(3).map(x => `<li>${esc(x.n)} <span>${fmt(x.pts)} pts</span></li>`).join("")}</ol>` : ""}`;
