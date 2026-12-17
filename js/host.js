@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 10;
+  const VERSION = 11;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -97,14 +97,22 @@
 
   /* ---------- équipes : seulement les joueurs connectés ---------- */
   const connected = () => S.present.filter(n => S.claims[n]);
+  /* tirage équilibré : les enfants séparés, mamie d'un côté, les adultes répartis en alternance */
+  const KIDS = ["Aïdan", "Nathanaël"], ELDERS = ["Marie"];
   function drawTeams() {
-    const pl = shuffle(connected());
-    if (pl.length < 2) return;
-    const names = shuffle(TEAMNAMES).slice(0, 2);
-    const half = Math.ceil(pl.length / 2);
-    S.teams = [0, 1].map(i => ({ name: names[i], color: TEAMCOL[i], members: i ? pl.slice(half) : pl.slice(0, half), score: 0 }));
+    const con = connected();
+    if (con.length < 2) return;
+    const order = [...shuffle(con.filter(n => KIDS.includes(n))), ...shuffle(con.filter(n => ELDERS.includes(n))), ...shuffle(con.filter(n => !KIDS.includes(n) && !ELDERS.includes(n)))];
+    const names = shuffle(TEAMNAMES).slice(0, 2), mem = [[], []];
+    let t = Math.floor(Math.random() * 2);
+    for (const n of order) { const k = mem[0].length === mem[1].length ? t : (mem[0].length < mem[1].length ? 0 : 1); mem[k].push(n); t = 1 - k; }
+    S.teams = [0, 1].map(i => ({ name: names[i], color: TEAMCOL[i], members: shuffle(mem[i]), score: 0 }));
     S.turn = Math.floor(Math.random() * 2);
     S.phase = "teams"; push();
+  }
+  function swapPlayer(n) {
+    const i = teamOf(n); if (i < 0 || S.teams.length !== 2) return;
+    S.teams[i].members = S.teams[i].members.filter(x => x !== n); S.teams[1 - i].members.push(n); push();
   }
   function addLate(n) { if (!S.present.includes(n)) S.present.push(n); push(); }
 
@@ -207,7 +215,7 @@
     S.teams.forEach((t, i) => t.score += sign * (R.gains[i] || 0));
     for (const [n, p] of Object.entries(R.pts || {})) { stat(n).pts += sign * p; if (R.results[n] === true && SCORED(R.kind)) stat(n).ok += sign; }
   }
-  function reveal() { if (!S.cur) return; const R = compute(); apply(R, 1); S.nrev = (S.nrev || 0) + 1; S.reveal = R; S.cur.endsAt = null; S.phase = "reveal"; push(); }
+  function reveal() { if (!S.cur) return; const R = compute(); apply(R, 1); S.nrev = (S.nrev || 0) + 1; S.reveal = R; S.cur.endsAt = null; S.phase = "reveal"; push(); SND.reveal(); }
   function flip(n) {
     if (!S.reveal || !SCORED(S.reveal.kind) || S.reveal.results[n] == null) return;
     apply(S.reveal, -1); S.over[n] = !S.reveal.results[n];
@@ -235,12 +243,39 @@
     S.cur = null; S.answers = {}; S.reveal = null; S.phase = "hub"; push();
   }
 
+  /* ---------- sons (synthétisés, sans fichier) ---------- */
+  let ac = null, muted = false, lastTick = "", animTeams = false;
+  try { muted = localStorage.getItem("quiz-son") === "off"; } catch (e) {}
+  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === "suspended") ac.resume(); return ac; }
+  function note(f, at, dur, type, vol) {
+    const a = audio(); if (!a || muted) return;
+    const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + at;
+    o.type = type || "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  const SND = {
+    tick: () => note(1200, 0, 0.08, "square", 0.08),
+    last: () => note(700, 0, 0.35, "square", 0.12),
+    reveal: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.45, "triangle", 0.22)),
+    fanfare: () => [[523, 0], [523, .15], [523, .3], [659, .45], [784, .75], [659, 1.0], [784, 1.15], [1047, 1.4]].forEach(([f, t], i) => note(f, t, i === 7 ? 1.2 : 0.28, "triangle", 0.25)),
+    pop: () => note(880, 0, 0.12, "sine", 0.15)
+  };
+  /* ---------- confettis ---------- */
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = document.createElement("div"); box.className = "confetti"; const cols = ["#c0263a", "#f2b632", "#fdf6ea", "#1f8a4c", "#3b6cf5", "#ff8fc0"];
+    for (let i = 0; i < 160; i++) { const p = document.createElement("i"); p.style.left = Math.random() * 100 + "%"; p.style.background = cols[i % cols.length]; p.style.animationDelay = Math.random() * 1.5 + "s"; p.style.animationDuration = 2.8 + Math.random() * 2.5 + "s"; p.style.transform = `rotate(${Math.random() * 360}deg)`; if (i % 3 === 0) p.style.borderRadius = "50%"; box.appendChild(p); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 7000);
+  }
+  function celebrate() { SND.fanfare(); confetti(); setTimeout(confetti, 1600); }
+
   /* ---------- rendu ---------- */
   const stage = () => $("stage"), bar = () => $("bar");
   function scores() {
     const live = S.teams.length && S.phase !== "lobby" && S.phase !== "teams" && S.phase !== "end";
     $("sc").innerHTML = (live ? `<span class="rnd">Manche ${S.round}</span>` : "") + S.teams.map((t, i) => `<div class="t${i === S.turn && S.phase === "hub" && !S.curTheme ? " turn" : ""}"><span style="width:12px;height:12px;border-radius:50%;background:${t.color}"></span>${esc(t.name)} <b>${fmt(t.score)}</b><button class="adj" data-adj="${i}:-1" aria-label="Retirer un point à ${esc(t.name)}">−</button><button class="adj" data-adj="${i}:1" aria-label="Ajouter un point à ${esc(t.name)}">+</button></div>`).join("")
-      + (live ? `<button class="hb" data-act="pause">${S.paused ? "▶ Reprendre" : "⏸ Pause"}</button><button class="hb stop" data-act="stop">⏹ Arrêter le jeu</button>` : "");
+      + `<button class="hb" data-act="sound" title="Sons">${muted ? "🔇" : "🔊"}</button>` + (live ? `<button class="hb" data-act="pause">${S.paused ? "▶ Reprendre" : "⏸ Pause"}</button><button class="hb stop" data-act="stop">⏹ Arrêter le jeu</button>` : "");
     const ov = $("pauseov"); if (ov) ov.hidden = !S.paused;
   }
   function playerUrl() { return location.href.replace(/animatrice\.html.*$/, "").replace(/[#?].*$/, ""); }
@@ -254,7 +289,7 @@
     else el.textContent = "QR code indisponible : partagez le lien ci-dessous.";
   }
   const demoNote = () => NET.mode === "demo" && !APERCU ? `<p class="demo">Mode démo : Supabase n'est pas encore configuré. Seuls les onglets de ce navigateur sont reliés (pratique pour tester).</p>` : "";
-  const teamCards = (hl) => `<div class="teams">${S.teams.map((x, i) => `<div class="team" style="background:${x.color}${hl && i === S.turn ? ";outline:4px solid var(--gold)" : ""}"><div class="row" style="justify-content:space-between"><h2>${esc(x.name)}</h2><span class="pts">${fmt(x.score)}</span></div><div class="mem">${x.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>`;
+  const teamCards = (hl) => `<div class="teams">${S.teams.map((x, i) => `<div class="team" style="background:${x.color}${hl && i === S.turn ? ";outline:4px solid var(--gold)" : ""}"><div class="row" style="justify-content:space-between"><h2>${esc(x.name)}</h2><span class="pts">${fmt(x.score)}</span></div><div class="mem">${x.members.map(n => `<button class="swp" data-swap="${esc(n)}" title="Changer d'équipe"><div class="av">${avOf(n)}</div>${esc(n)}</button>`).join("")}</div></div>`).join("")}</div>`;
   function podium() {
     const r = ranking(); if (!r.length || !S.nrev) return `<p class="small">Le classement apparaîtra après la première question.</p>`;
     const top = r.slice(0, 3), order = [1, 0, 2].filter(i => top[i]);
@@ -274,7 +309,8 @@
       drawQR();
       b.innerHTML = `<span class="small" style="align-self:center">${con} connecté${con > 1 ? "s" : ""} sur ${S.present.length}</span><button class="btn gold" data-act="teams" ${con < 2 ? "disabled" : ""}>🎲 Tirer les équipes avec les ${con} connecté${con > 1 ? "s" : ""}</button><button class="btn ghost" data-act="reset">Nouvelle partie</button>`;
     } else if (P === "teams") {
-      st.innerHTML = `<h2 class="big pop" style="text-align:center;margin-bottom:22px">Les équipes sont <em>tirées&nbsp;!</em></h2><div class="teams">${S.teams.map((t, i) => `<div class="team pop" style="background:${t.color};animation-delay:${i * .3}s"><h2>${esc(t.name)}</h2><div class="mem">${t.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>`;
+      st.innerHTML = `<h2 class="big pop" style="text-align:center;margin-bottom:22px">Les équipes sont <em>tirées&nbsp;!</em></h2><div class="teams">${S.teams.map((t, i) => `<div class="team${animTeams ? " pop" : ""}" style="background:${t.color};animation-delay:${i * .3}s"><h2>${esc(t.name)}</h2><div class="mem">${t.members.map(n => `<button class="swp" data-swap="${esc(n)}" title="Changer d'équipe"><div class="av">${avOf(n)}</div>${esc(n)}</button>`).join("")}</div></div>`).join("")}</div><p class="lead" style="text-align:center;margin-top:16px">Touche un joueur pour le faire passer dans l'autre équipe.</p>`;
+      animTeams = false;
       b.innerHTML = `<button class="btn ghost" data-act="teams">🎲 Re-tirer</button><button class="btn ghost" data-act="rename">Autres noms</button><button class="btn ghost" data-act="lobby">Retour</button><button class="btn gold" data-act="start">C'est parti&nbsp;!</button>`;
     } else if (P === "hub") {
       const t = S.teams[S.turn], cur = S.curTheme && theme(S.curTheme) && left(S.curTheme) > 0 ? theme(S.curTheme) : null;
@@ -352,7 +388,7 @@
     if (P === "reveal") { const el = st.querySelector(".gains"); if (el) setTimeout(() => el.scrollIntoView({ block: "end", behavior: "smooth" }), 400); }
     if (P === "question" && c.endsAt) {
       const total = c.dur;
-      const up = () => { const r = Math.max(0, c.endsAt - Date.now()); const tb = $("tbar"), ts = $("tsec"); if (tb) tb.style.width = Math.min(100, r / total * 100) + "%"; if (ts) ts.textContent = r > 0 ? Math.ceil(r / 1000) + " s" : "Temps écoulé"; if (!r) clearInterval(tick); };
+      const up = () => { const r = Math.max(0, c.endsAt - Date.now()); const tb = $("tbar"), ts = $("tsec"); if (tb) tb.style.width = Math.min(100, r / total * 100) + "%"; if (ts) ts.textContent = r > 0 ? Math.ceil(r / 1000) + " s" : "Temps écoulé"; const sec = Math.ceil(r / 1000), key = c.qid + ":" + sec; if (key !== lastTick && sec <= 5) { lastTick = key; if (sec > 0) SND.tick(); else SND.last(); } if (!r) clearInterval(tick); };
       up(); tick = setInterval(up, 250);
     }
   }
@@ -370,18 +406,19 @@
 
   /* ---------- actions ---------- */
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-act],[data-tog],[data-free],[data-th],[data-k],[data-defi],[data-adj],[data-flip]");
+    const t = e.target.closest("[data-act],[data-tog],[data-free],[data-th],[data-k],[data-defi],[data-adj],[data-flip],[data-swap]");
     if (!t || $("app").hidden) return;
     if (S.paused && t.dataset.act !== "pause" && t.dataset.act !== "stop" && !t.dataset.adj) return;
     if (t.dataset.free) { e.stopPropagation(); delete S.claims[t.dataset.free]; return push(); }
     if (t.dataset.tog) { const n = t.dataset.tog; S.present = S.present.includes(n) ? S.present.filter(x => x !== n) : S.present.concat(n); return push(); }
     if (t.dataset.flip) return flip(t.dataset.flip);
+    if (t.dataset.swap) { SND.pop(); return swapPlayer(t.dataset.swap); }
     if (t.dataset.th) return startTheme(t.dataset.th);
     if (t.dataset.k) return inter(t.dataset.k);
     if (t.dataset.defi) return defiScore(+t.dataset.defi);
     if (t.dataset.adj) { const [i, d] = t.dataset.adj.split(":").map(Number); S.teams[i].score += d; return push(); }
     const a = t.dataset.act;
-    if (a === "teams") drawTeams();
+    if (a === "teams") { animTeams = true; drawTeams(); SND.reveal(); }
     else if (a === "rename") { const nm = shuffle(TEAMNAMES.filter(x => !S.teams.some(t => t.name === x))).slice(0, 2); S.teams.forEach((t, i) => t.name = nm[i]); push(); }
     else if (a === "lobby") { S.phase = "lobby"; push(); }
     else if (a === "start" || a === "hub") toHub(false);
@@ -392,10 +429,11 @@
     else if (a === "reveal") reveal();
     else if (a === "plus") { if (S.cur && S.cur.endsAt) { S.cur.endsAt = Math.max(S.cur.endsAt, Date.now()) + 10000; S.cur.dur += 10000; push(); } }
     else if (a === "cancel") cancelQ();
-    else if (a === "end") { S.phase = "end"; S.cur = null; S.paused = false; push(); }
+    else if (a === "end") { S.phase = "end"; S.cur = null; S.paused = false; push(); celebrate(); }
+    else if (a === "sound") { muted = !muted; try { localStorage.setItem("quiz-son", muted ? "off" : "on"); } catch (x) {} render(); if (!muted) SND.pop(); }
     else if (a === "round") { S.round++; S.rdone = {}; S.curTheme = null; S.turn = 1 - S.turn; push(); }
     else if (a === "pause") togglePause();
-    else if (a === "stop") { if (t.dataset.sure) { if (S.cur && S.phase === "question") cancelQ(); S.phase = "end"; S.cur = null; S.paused = false; push(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour arrêter"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "⏹ Arrêter le jeu"; } }, 4000); } }
+    else if (a === "stop") { if (t.dataset.sure) { if (S.cur && S.phase === "question") cancelQ(); S.phase = "end"; S.cur = null; S.paused = false; push(); celebrate(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour arrêter"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "⏹ Arrêter le jeu"; } }, 4000); } }
     else if (a === "reset") { if (t.dataset.sure) { S = fresh(); push(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour tout effacer"; } }
   });
   document.addEventListener("change", e => { if (e.target.id === "late" && e.target.value) addLate(e.target.value); });

@@ -86,6 +86,7 @@
       const order = S.teams.slice().sort((a, b) => b.score - a.score);
       const tie = S.teams.length === 2 && S.teams[0].score === S.teams[1].score;
       const won = !tie && order[0].members.includes(myName);
+      if (won && !window.__confetti) { window.__confetti = 1; confetti(); setTimeout(confetti, 1600); }
       v.innerHTML = `<div class="res ${tie ? "m" : won ? "y" : "n"} pop"><div class="disp">${tie ? "Égalité&nbsp;!" : won ? "Victoire&nbsp;! 🏆" : "Bravo quand même&nbsp;!"}</div><p style="margin:6px 0 0">${tie ? "Place au départage…" : `${esc(order[0].name)} ${G(order[0].name).pl ? "remportent" : "remporte"} le quiz`}</p></div>${mini()}${rankBox()}`;
       return;
     }
@@ -131,6 +132,12 @@
       const up = () => { const r = Math.max(0, deadline - Date.now()); const tb = $("tb"), tn = $("tn"); if (tb) tb.style.width = Math.min(100, r / total * 100) + "%"; if (tn) tn.textContent = r ? Math.ceil(r / 1000) + " s" : "Fini"; if (!r) { clearInterval(tick); document.querySelectorAll("[data-ans],#nf button,#nv").forEach(b => b.disabled = true); } };
       up(); tick = setInterval(up, 250);
     }
+  }
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = document.createElement("div"); box.className = "confetti"; const cols = ["#c0263a", "#f2b632", "#14532d", "#1f8a4c", "#3b6cf5", "#ff8fc0"];
+    for (let i = 0; i < 90; i++) { const q = document.createElement("i"); q.style.left = Math.random() * 100 + "%"; q.style.background = cols[i % cols.length]; q.style.animationDelay = Math.random() * 1.5 + "s"; q.style.animationDuration = 2.5 + Math.random() * 2.5 + "s"; if (i % 3 === 0) q.style.borderRadius = "50%"; box.appendChild(q); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 7000);
   }
   function answer(val) {
     const c = S && S.cur; if (!c || S.phase !== "question") return;

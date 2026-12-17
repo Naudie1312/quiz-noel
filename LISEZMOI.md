@@ -61,3 +61,9 @@ Ouvre `animatrice.html` dans un onglet, puis `index.html?test=1`, `index.html?te
 
 ## Repartir de zéro
 Bouton « Nouvelle partie » dans l'écran d'accueil de la page animatrice (il faut toucher deux fois pour confirmer).
+
+## Nouveautés (17/12)
+- Tirage des équipes équilibré : Aïdan et Nathanaël jamais ensemble, Marie répartie, adultes en alternance.
+- Après le tirage, touche un joueur pour le faire passer dans l'autre équipe (écran « équipes » et écran de choix du thème).
+- Sons sur la télé : tic-tac des 5 dernières secondes, carillon à la révélation, fanfare au podium. Bouton 🔊/🔇 en haut.
+- Confettis au podium final (télé + téléphones de l'équipe gagnante).

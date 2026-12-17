@@ -63,6 +63,9 @@ h2{font-size:26px;margin:6px 0 6px}
 .box .av{width:110px;margin:0 auto}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .btn.no{border:2px solid var(--line)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:9px;height:14px;animation:fall linear forwards}
+@keyframes fall{to{top:105%;transform:rotate(720deg) translateX(30px)}}
 .trow{display:flex;align-items:center;gap:10px;margin-bottom:14px}.trow .timer{flex:1;margin:0}
 .tnum{font-family:Grandstander,Nunito,sans-serif;font-size:24px;color:var(--red);min-width:52px;text-align:right}
 .rk{background:#fff;border:2px solid var(--line);border-radius:22px;padding:14px;margin-top:14px}

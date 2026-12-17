@@ -84,6 +84,11 @@ body{background:var(--fir2);color:#fdf6ea;min-height:100vh}
 .vote .op .av{width:70px}
 .numrow{font-size:20px}
 .ptsbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.swp{background:none;border:0;color:#fff;width:84px;text-align:center;font-weight:800;font-size:14px;border-radius:14px;padding:4px;cursor:pointer}
+.swp:hover{background:rgba(255,255,255,.15)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:16px;animation:fall linear forwards}
+@keyframes fall{to{top:105%;transform:rotate(720deg) translateX(40px)}}
 .rnd{background:var(--gold);color:#3a2600;font-weight:800;border-radius:99px;padding:4px 12px;align-self:center}
 .hb{background:rgba(255,255,255,.14);color:#fff;font-weight:800;border-radius:99px;padding:6px 14px;min-height:36px}
 .hb.stop{background:var(--red)}
