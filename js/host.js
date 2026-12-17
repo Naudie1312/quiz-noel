@@ -339,7 +339,7 @@
       st.innerHTML = `<h2 class="big pop" style="text-align:center">${tie ? "Égalité parfaite&nbsp;! Place au <em>départage</em>" : `Victoire ${esc(de)} <em>${esc(rest)}</em>&nbsp;!`}</h2>
       <div class="podium" style="margin-top:24px">${order.map((t, k) => `<div class="team pop" style="background:${t.color};animation-delay:${k * .25}s"><div class="row" style="justify-content:space-between"><h2>${k || tie ? "" : "🏆 "}${esc(t.name)}</h2><span class="pts">${fmt(t.score)}</span></div><div class="mem">${t.members.map(n => `<div><div class="av">${avOf(n)}</div>${esc(n)}</div>`).join("")}</div></div>`).join("")}</div>
       <h2 style="margin-top:30px;font-size:28px;color:var(--gold)">Le podium des joueurs</h2>${podium()}`;
-      b.innerHTML = `${tie ? `<button class="btn gold" data-k="depart">Carte de départage</button>` : ""}<button class="btn ghost" data-act="hub">Revenir au jeu</button>`;
+      b.innerHTML = `${tie ? `<button class="btn gold" data-k="depart">Carte de départage</button>` : ""}<button class="btn ghost" data-act="hub">Revenir au jeu</button><button class="btn gold" data-act="reset">🔄 Nouvelle partie</button>`;
     }
   }
 
@@ -434,7 +434,7 @@
     else if (a === "round") { S.round++; S.rdone = {}; S.curTheme = null; S.turn = 1 - S.turn; push(); }
     else if (a === "pause") togglePause();
     else if (a === "stop") { if (t.dataset.sure) { if (S.cur && S.phase === "question") cancelQ(); S.phase = "end"; S.cur = null; S.paused = false; push(); celebrate(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour arrêter"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "⏹ Arrêter le jeu"; } }, 4000); } }
-    else if (a === "reset") { if (t.dataset.sure) { S = fresh(); push(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour tout effacer"; } }
+    else if (a === "reset") { if (t.dataset.sure) { S = fresh(); push(); } else { t.dataset.sure = "1"; t.textContent = "Sûre ? Toucher pour tout effacer"; setTimeout(() => { if (t.isConnected) { delete t.dataset.sure; t.textContent = "🔄 Nouvelle partie"; } }, 4000); } }
   });
   document.addEventListener("change", e => { if (e.target.id === "late" && e.target.value) addLate(e.target.value); });
 
