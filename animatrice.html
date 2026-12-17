@@ -79,11 +79,16 @@ body{background:var(--fir2);color:#fdf6ea;min-height:100vh}
 .demo{background:var(--gold);color:#3a2600;padding:8px 14px;border-radius:12px;font-weight:700;margin-bottom:14px;font-size:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .small{font-size:14px;color:#b8c4ba}
-.vote{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.vote{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .vote .op{flex-direction:column;text-align:center;gap:6px;padding:12px}
 .vote .op .av{width:70px}
 .numrow{font-size:20px}
 .ptsbtn{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.rnd{background:var(--gold);color:#3a2600;font-weight:800;border-radius:99px;padding:4px 12px;align-self:center}
+.hb{background:rgba(255,255,255,.14);color:#fff;font-weight:800;border-radius:99px;padding:6px 14px;min-height:36px}
+.hb.stop{background:var(--red)}
+.pov{position:fixed;inset:0;background:rgba(6,20,12,.88);display:grid;place-items:center;z-index:20;padding:20px}
+.pbox{text-align:center;max-width:520px}
 .btn.xl{font-size:22px;padding:16px 30px;margin-top:6px}
 .hubg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
 @media(max-width:1000px){.hubg{grid-template-columns:minmax(0,1fr)}}
@@ -125,6 +130,7 @@ body{background:var(--fir2);color:#fdf6ea;min-height:100vh}
     <div class="sc" id="sc"></div>
   </header>
   <main class="stage" id="stage"></main>
+  <div class="pov" id="pauseov" hidden><div class="pbox"><div class="disp" style="font-size:64px">⏸</div><h2 class="big">Pause</h2><p class="lead">Le minuteur est figé. Les téléphones affichent aussi la pause.</p><button class="btn gold xl" data-act="pause">▶ Reprendre le jeu</button></div></div>
   <nav class="bar" id="bar"></nav>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>

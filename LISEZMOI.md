@@ -34,22 +34,25 @@ Avec un compte GitHub gratuit, le dépôt doit être public (les prénoms et ava
 ## Le soir du jeu
 1. Ouvre la page animatrice sur l'ordinateur branché à la télé, entre le code **2512**.
 2. Le QR code s'affiche : chacun le scanne et touche son avatar.
-3. « Tirer les équipes » répartit **seulement les joueurs connectés** : quelqu'un qui ne veut pas jouer ne bloque rien. S'il se connecte plus tard, il rejoint automatiquement l'équipe la moins nombreuse.
-4. L'équipe dont c'est le tour choisit un thème. **On termine le thème** (des questions faciles aux ★ difficiles) avant d'en choisir un autre ; ensuite c'est à l'autre équipe de choisir. « Qui est le plus susceptible de… » et « Défi rigolo » se glissent quand tu veux, comme intermèdes.
-5. Après chaque « Révéler la réponse », tu vois, équipe par équipe, ce que chacun a répondu, en combien de secondes, et ses points. Pour les réponses écrites, touche ✓ ou ✗ à côté d'un joueur pour corriger (une faute d'orthographe, par exemple) : les points se recalculent.
-6. « Fin de partie » affiche le podium des équipes et celui des joueurs.
+3. « Tirer les équipes » répartit **seulement les joueurs connectés**. Quelqu'un qui se connecte plus tard rejoint automatiquement l'équipe la moins nombreuse.
+4. **Le jeu se joue en manches.** À chaque manche, l'équipe dont c'est le tour choisit un thème, et on enchaîne **6 questions** de ce thème (`questionsParManche` dans `config.js`). Le thème est ensuite grisé jusqu'à la manche suivante, et c'est à l'autre équipe de choisir. Quand tous les thèmes ont été joués, le bouton « Lancer la manche suivante » apparaît : les questions déjà posées ne reviennent jamais, et elles deviennent plus difficiles au fil des manches.
+5. « Qui est le plus susceptible de… » et « Défi rigolo » se glissent quand tu veux, comme intermèdes.
+6. Après chaque « Révéler la réponse », tu vois, équipe par équipe, ce que chacun a répondu, en combien de secondes, et ses points. Pour les réponses écrites, touche ✓ ou ✗ à côté d'un joueur pour corriger : les points se recalculent.
+7. En haut de l'écran, à tout moment :
+   - **+ et −** à côté de chaque équipe : ajouter ou retirer 1 point ;
+   - **⏸ Pause** : tout se fige, minuteur compris, et les téléphones affichent « Petite pause » ; **▶ Reprendre** pour continuer ;
+   - **⏹ Arrêter le jeu** (toucher deux fois pour confirmer) : affiche directement le podium.
 
 ## Les points
-- **Questions à choix et vrai/faux** : 7 secondes (`qcmSeconds` dans `config.js`).
-- **Réponses à écrire (texte ou nombre)** : 20 secondes (`libreSeconds`).
+- **Questions à choix et vrai/faux** : 15 secondes (`qcmSeconds`).
+- **Réponses à écrire (texte ou nombre)** : 30 secondes (`libreSeconds`).
 - Bonne réponse : de 1 à 2 points selon la rapidité (de 1,5 à 3 pour une question ★ difficile).
 - Mauvaise réponse : 0 point. Pas de réponse à temps : −1 point pour l'équipe.
 - Bonus « unanimité » : +1 si tous les membres de l'équipe ont juste.
-- **Qui est le plus susceptible de…** : +1 par joueur qui a voté comme la majorité (20 secondes, `otherSeconds`).
+- **Qui est le plus susceptible de…** : +1 par joueur qui a voté comme la majorité (15 secondes, `otherSeconds`).
 - **Défi rigolo** : l'autre équipe donne une note de 0 à 3, que tu saisis.
 - **Départage** : +1 à l'équipe de la personne la plus proche.
 - Si les équipes n'ont pas le même nombre de joueurs, les points sont rééquilibrés automatiquement.
-- Les boutons + et − à côté des scores (en haut) permettent de corriger à la main.
 - Chaque téléphone affiche le classement des joueurs, avec un podium et sa propre place.
 
 ## Tester sans Supabase (mode démo)

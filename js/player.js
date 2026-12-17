@@ -51,7 +51,7 @@
   }
   function signature() {
     const c = S.cur;
-    return [S.gid, S.phase, myName, JSON.stringify(S.claims), JSON.stringify(S.present), JSON.stringify(S.teams.map(t => [t.name, t.members, t.score])), c ? c.qid : "", S.reveal ? JSON.stringify([S.reveal.results, S.reveal.pts]) : 0, JSON.stringify(S.rank || []), S.curTheme, wanted, (S.answered || []).includes(myName)].join("|");
+    return [S.gid, S.phase, S.paused, S.round, myName, JSON.stringify(S.claims), JSON.stringify(S.present), JSON.stringify(S.teams.map(t => [t.name, t.members, t.score])), c ? c.qid : "", S.reveal ? JSON.stringify([S.reveal.results, S.reveal.pts]) : 0, JSON.stringify(S.rank || []), S.curTheme, wanted, (S.answered || []).includes(myName)].join("|");
   }
   function render() {
     header();
@@ -65,6 +65,7 @@
       <div class="grid">${S.present.map(n => { const taken = S.claims[n] && S.claims[n] !== pid; return `<button class="pp" data-pick="${esc(n)}" ${taken ? "disabled" : ""}><div class="av">${avOf(n)}</div>${esc(n)}${taken ? "<small>déjà pris</small>" : wanted === n ? "<small>connexion…</small>" : ""}</button>`; }).join("")}</div>`;
       return;
     }
+    if (S.paused) { v.innerHTML = `<div class="card pop"><div style="font-size:56px">⏸</div><h2>Petite pause</h2><p class="wait dots">Le jeu reprend bientôt</p></div>${S.teams.length ? mini() : ""}`; return; }
     const ti = teamIdx(), team = S.teams[ti];
     if (S.phase === "lobby" || (!team && S.phase !== "end")) {
       v.innerHTML = `<div class="card pop"><div class="av">${avOf(myName)}</div><h2>Bienvenue ${esc(myName)}&nbsp;!</h2><p class="wait dots">On attend le tirage des équipes</p></div>`;
@@ -77,7 +78,7 @@
     }
     seenTeams = true;
     if (S.phase === "hub") {
-      const msg = S.curTheme ? `Thème en cours : ${esc(S.curTheme)}. Prochaine question` : S.turn === ti ? "À ton équipe de choisir le thème" : "L'autre équipe choisit le thème";
+      const msg = !S.curTheme && S.round ? `Manche ${S.round} : ${S.turn === ti ? "à ton équipe de choisir le thème" : "l'autre équipe choisit le thème"}` : S.curTheme ? `Thème en cours : ${esc(S.curTheme)}. Prochaine question` : S.turn === ti ? "À ton équipe de choisir le thème" : "L'autre équipe choisit le thème";
       v.innerHTML = `<div class="card"><h2>${esc(team.name)}</h2><p class="wait dots">${msg}</p></div>${mini()}${rankBox()}`;
       return;
     }
@@ -96,8 +97,10 @@
     const sent = myAns[c.qid];
     const playing = S.phase === "question";
     let body = "";
-    if (c.kind === "qcm" || c.kind === "vf") {
-      body = `${tbar}<div class="opts">${c.opts.map((o, i) => { let cls = sent === o ? "sel" : ""; if (R) cls = o === R.correct ? "good" : sent === o ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(o)}" ${playing ? "" : "disabled"}><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}</button>`; }).join("")}</div>`;
+    if (c.kind === "qcm" && c.av) {
+      body = `${tbar}<div class="vote${c.opts.length === 4 ? " four" : ""}">${c.opts.map(n => { let cls = sent === n ? "sel" : ""; if (R) cls = R.correct.includes(n) ? "good" : sent === n ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(n)}" ${playing ? "" : "disabled"}><div class="av">${avOf(n)}</div>${esc(n)}</button>`; }).join("")}</div>`;
+    } else if (c.kind === "qcm" || c.kind === "vf") {
+      body = `${tbar}<div class="opts">${c.opts.map((o, i) => { let cls = sent === o ? "sel" : ""; if (R) cls = R.correct.includes(o) ? "good" : sent === o ? "sel bad" : "bad"; return `<button class="op ${cls}" data-ans="${esc(o)}" ${playing ? "" : "disabled"}><span class="k" style="background:${OPCOL[i]}">${LETTERS[i]}</span>${esc(o)}</button>`; }).join("")}</div>`;
     } else if (c.kind === "qui") {
       body = `${tbar}<div class="vote">${c.opts.map(n => { let cls = sent === n ? "sel" : ""; if (R) cls = R.top.includes(n) ? "good" : "bad"; return `<button class="op ${cls}" data-ans="${esc(n)}" ${playing ? "" : "disabled"}><div class="av">${avOf(n)}</div>${esc(n)}</button>`; }).join("")}</div>`;
     } else if (c.kind === "depart" || c.kind === "libre" || c.kind === "nombre") {

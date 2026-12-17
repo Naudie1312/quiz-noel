@@ -10,10 +10,12 @@ window.QUIZ_CONFIG = {
   room: "noel-famille-2026",
   // Code secret demandé à l'ouverture de la page animatrice
   hostPin: "2512",
-  // Temps pour répondre aux questions à choix et vrai/faux, en secondes
-  qcmSeconds: 7,
+  // Temps pour les questions à choix et vrai/faux, en secondes
+  qcmSeconds: 15,
   // Temps pour les réponses à écrire (texte ou nombre), en secondes
-  libreSeconds: 20,
-  // Temps pour « Qui est le plus susceptible de… » et le départage, en secondes
-  otherSeconds: 20
+  libreSeconds: 30,
+  // Temps pour « Qui est le plus susceptible de… », en secondes
+  otherSeconds: 15,
+  // Nombre de questions par thème et par manche
+  questionsParManche: 6
 };
