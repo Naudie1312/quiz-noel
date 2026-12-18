@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 15;
+  const VERSION = 17;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -125,16 +125,22 @@
   /* chaque manche mélange faciles et ★ difficiles, en proportion, des plus faciles aux plus difficiles */
   function mixed(th, idx) {
     /* les questions « surprise » (famille) : une par manche dans chaque thème, tant qu'il en reste */
-    const F = shuffle(idx.filter(i => th.qs[i].fun)), rest = idx.filter(i => !th.qs[i].fun);
+    /* questions imposées à une manche (r1 = 1re manche, r2 = 2e manche), à la place de la question « surprise » */
+    const RN = i => th.qs[i].r1 ? 1 : th.qs[i].r2 ? 2 : 0;
+    const RR = { 1: shuffle(idx.filter(i => RN(i) === 1)), 2: shuffle(idx.filter(i => RN(i) === 2)) };
+    const F = shuffle(idx.filter(i => th.qs[i].fun && !RN(i))), rest = idx.filter(i => !th.qs[i].fun && !RN(i));
+    let blk = 0;
     const E = shuffle(rest.filter(i => !th.qs[i].h)), H = shuffle(rest.filter(i => th.qs[i].h)), out = [];
-    while (E.length || H.length || F.length) {
-      const n = Math.min(QUOTA(th.name), E.length + H.length + F.length);
-      const f = F.length ? 1 : 0, m = n - f;
+    while (E.length || H.length || F.length || RR[1].length || RR[2].length) {
+      blk++;
+      const R = RR[blk] || [], forced = R.length > 0, FF = forced ? R : F;
+      const n = Math.min(QUOTA(th.name), E.length + H.length + FF.length);
+      const f = forced ? Math.min(R.length, n) : (F.length ? 1 : 0), m = Math.max(0, n - f);
       let h = E.length + H.length ? Math.round(m * H.length / (E.length + H.length)) : 0;
       if (H.length && !h && m) h = 1;
       h = Math.min(h, H.length); const e = Math.min(m - h, E.length); h = Math.min(m - e, H.length);
       const block = [...E.splice(0, e), ...H.splice(0, h)];
-      if (f) block.splice(Math.floor(Math.random() * (block.length + 1)), 0, F.shift());
+      for (let k = 0; k < f; k++) block.splice(Math.floor(Math.random() * (block.length + 1)), 0, FF.shift());
       out.push(...block);
     }
     return out;
