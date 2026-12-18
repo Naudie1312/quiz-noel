@@ -17,5 +17,7 @@ window.QUIZ_CONFIG = {
   // Temps pour « Qui est le plus susceptible de… », en secondes
   otherSeconds: 15,
   // Nombre de questions par thème et par manche
-  questionsParManche: 6
+  questionsParManche: 6,
+  // Exceptions : nombre de questions par manche pour certains thèmes
+  questionsParTheme: { "Retour à l’école": 8, "Actu et tendances": 10 }
 };

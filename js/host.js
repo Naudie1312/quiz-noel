@@ -16,7 +16,7 @@
   const deSplit = n => { const w = G(n).de.split(" "); return [w[0], w.slice(1).join(" ")]; };
   /* temps de réponse, réglables dans config.js */
   const SECS = k => ((k === "libre" || k === "nombre" || k === "depart") ? (C.libreSeconds || 30) : (k === "qui") ? (C.otherSeconds || 15) : (C.qcmSeconds || 15)) * 1000;
-  const QUOTA = () => C.questionsParManche || 6;
+  const QUOTA = name => (C.questionsParTheme && C.questionsParTheme[name]) || C.questionsParManche || 6;
   const TEAMNAMES = ["Les Saucissons Masqués", "Les Rois du Tafia", "Les Épluche-Légumes Fous", "Les Lutins Snobés", "Les Diables Rouges du Sapin", "La Team Soupe Joumou", "Les Fondants Explosifs", "Les Huîtres Ouvertes", "Les Bûches Rebelles", "Les Rennes du Compas"];
   const TEAMCOL = ["#c0263a", "#1d3f7a"];
   const LETTERS = ["A", "B", "C", "D"];
@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 14;
+  const VERSION = 15;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -120,15 +120,15 @@
   const theme = name => Q.themes.find(t => t.name === name);
   const remAll = name => { const th = theme(name) || Q[name]; return th.qs.length - (S.done[name] || 0); };
   /* questions restantes pour ce thème dans la manche en cours */
-  const left = name => theme(name) ? Math.max(0, Math.min(QUOTA() - (S.rdone[name] || 0), remAll(name))) : remAll(name);
-  const roundTotal = name => Math.min(QUOTA(), (S.rdone[name] || 0) + remAll(name));
+  const left = name => theme(name) ? Math.max(0, Math.min(QUOTA(name) - (S.rdone[name] || 0), remAll(name))) : remAll(name);
+  const roundTotal = name => Math.min(QUOTA(name), (S.rdone[name] || 0) + remAll(name));
   /* chaque manche mélange faciles et ★ difficiles, en proportion, des plus faciles aux plus difficiles */
   function mixed(th, idx) {
     /* les questions « surprise » (famille) : une par manche dans chaque thème, tant qu'il en reste */
     const F = shuffle(idx.filter(i => th.qs[i].fun)), rest = idx.filter(i => !th.qs[i].fun);
     const E = shuffle(rest.filter(i => !th.qs[i].h)), H = shuffle(rest.filter(i => th.qs[i].h)), out = [];
     while (E.length || H.length || F.length) {
-      const n = Math.min(QUOTA(), E.length + H.length + F.length);
+      const n = Math.min(QUOTA(th.name), E.length + H.length + F.length);
       const f = F.length ? 1 : 0, m = n - f;
       let h = E.length + H.length ? Math.round(m * H.length / (E.length + H.length)) : 0;
       if (H.length && !h && m) h = 1;
