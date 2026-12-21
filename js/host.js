@@ -90,6 +90,10 @@
     for (const k of Object.keys(S.claims)) if (S.claims[k] === d.pid) delete S.claims[k];
     S.claims[d.name] = d.pid; joinTeam(d.name); push();
   });
+  NET.on("unclaim", d => {
+    if (!d || S.claims[d.name] !== d.pid) return;
+    delete S.claims[d.name]; push();   // la personne reste dans son équipe : la bonne personne pourra reprendre l'avatar
+  });
   NET.on("ans", d => {
     if (!d || S.phase !== "question" || !S.cur || d.qid !== S.cur.qid || S.paused) return;
     if (S.claims[d.name] !== d.pid || teamOf(d.name) < 0) return;

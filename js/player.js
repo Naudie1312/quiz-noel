@@ -35,7 +35,7 @@
 
   const teamIdx = () => S.teams.findIndex(t => t.members.includes(myName));
   function header() {
-    $("me").innerHTML = myName ? `<div class="av">${avOf(myName)}</div>${esc(myName)}` : "";
+    $("me").innerHTML = myName ? `<div class="av">${avOf(myName)}</div>${esc(myName)}<button class="chg" data-chg="1" title="Changer de joueur">↺</button>` : "";
   }
   function mini() {
     if (!S.teams.length) return "";
@@ -150,6 +150,12 @@
   }
 
   document.addEventListener("click", e => {
+    const cg = e.target.closest("[data-chg]");
+    if (cg) {
+      if (cg.dataset.sure) { NET.send("unclaim", { pid, name: myName }); myName = ""; wanted = null; store.set(K + "-name", ""); sig = ""; render(); }
+      else { cg.dataset.sure = "1"; cg.textContent = "Pas moi ? Toucher encore"; cg.classList.add("on"); setTimeout(() => { if (cg.isConnected) { delete cg.dataset.sure; cg.textContent = "↺"; cg.classList.remove("on"); } }, 4000); }
+      return;
+    }
     const p = e.target.closest("[data-pick]");
     if (p) { const n = p.dataset.pick; $("dAv").innerHTML = avOf(n); $("dT").textContent = `Tu es bien ${n} ?`; $("dlg").hidden = false; $("dYes").dataset.n = n; return; }
     const a = e.target.closest("[data-ans]");
