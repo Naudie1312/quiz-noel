@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 17;
+  const VERSION = 18;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -70,7 +70,11 @@
     }
     return p;
   }
-  function push() { S.seq++; save(); NET.send("state", pub()); render(); }
+  function push() {
+    S.seq++; save();
+    if (S.phase !== "lobby" && S.phase !== "teams") { try { localStorage.setItem("quiz-qui-hist-" + C.room, String(S.done.qui || 0)); } catch (e) {} }
+    NET.send("state", pub()); render();
+  }
 
   /* ---------- messages des téléphones ---------- */
   const teamOf = n => S.teams.findIndex(t => t.members.includes(n));
@@ -123,7 +127,26 @@
   const left = name => theme(name) ? Math.max(0, Math.min(QUOTA(name) - (S.rdone[name] || 0), remAll(name))) : remAll(name);
   const roundTotal = name => Math.min(QUOTA(name), (S.rdone[name] || 0) + remAll(name));
   /* chaque manche mélange faciles et ★ difficiles, en proportion, des plus faciles aux plus difficiles */
+  /* tirage « à graine » : l'ordre des questions est toujours le même d'une partie à l'autre,
+     pour pouvoir reprendre plus tard à une manche donnée sans revoir les mêmes questions */
+  function rngFor(name) {
+    let h = 1779033703; const str = (C.graine || "noel-famille-2026") + "|" + name;
+    for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+    let a = h >>> 0;
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const sshuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const QUIKEY = "quiz-qui-hist-" + C.room;
+  const maxRounds = () => Math.max(...Q.themes.map(th => Math.ceil(th.qs.length / QUOTA(th.name))));
+  function startAtRound(N) {
+    N = Math.max(1, Math.min(N || 1, maxRounds()));
+    S.round = N; S.rdone = {};
+    Q.themes.forEach(th => { const ord = orderFor(th.name); S.done[th.name] = Math.min(ord.length, (N - 1) * QUOTA(th.name)); });
+    let q = 0; try { q = +(localStorage.getItem(QUIKEY) || 0); } catch (e) {}
+    S.done.qui = N > 1 ? Math.min(q, Q.qui.qs.length) : 0;
+  }
   function mixed(th, idx) {
+    const rr = rngFor(th.name), shuffle = a => sshuffle(a, rr);
     /* les questions « surprise » (famille) : une par manche dans chaque thème, tant qu'il en reste */
     /* questions imposées à une manche (r1 = 1re manche, r2 = 2e manche), à la place de la question « surprise » */
     const RN = i => th.qs[i].r1 ? 1 : th.qs[i].r2 ? 2 : 0;
@@ -140,7 +163,7 @@
       if (H.length && !h && m) h = 1;
       h = Math.min(h, H.length); const e = Math.min(m - h, E.length); h = Math.min(m - e, H.length);
       const block = [...E.splice(0, e), ...H.splice(0, h)];
-      for (let k = 0; k < f; k++) block.splice(Math.floor(Math.random() * (block.length + 1)), 0, FF.shift());
+      for (let k = 0; k < f; k++) block.splice(Math.floor(rr() * (block.length + 1)), 0, FF.shift());
       out.push(...block);
     }
     return out;
@@ -149,7 +172,7 @@
     if (!S.order[name]) {
       const th = theme(name) || Q[name];
       const idx = th.qs.map((_, i) => i);
-      S.order[name] = theme(name) ? mixed(th, idx) : shuffle(idx);
+      S.order[name] = theme(name) ? mixed(th, idx) : sshuffle(idx, rngFor(name));
     }
     return S.order[name];
   }
@@ -326,7 +349,7 @@
     } else if (P === "teams") {
       st.innerHTML = `<h2 class="big pop" style="text-align:center;margin-bottom:22px">Les équipes sont <em>tirées&nbsp;!</em></h2><div class="teams">${S.teams.map((t, i) => `<div class="team${animTeams ? " pop" : ""}" style="background:${t.color};animation-delay:${i * .3}s"><h2>${esc(t.name)}</h2><div class="mem">${t.members.map(n => `<button class="swp" data-swap="${esc(n)}" title="Changer d'équipe"><div class="av">${avOf(n)}</div>${esc(n)}</button>`).join("")}</div></div>`).join("")}</div><p class="lead" style="text-align:center;margin-top:16px">Touche un joueur pour le faire passer dans l'autre équipe.</p>`;
       animTeams = false;
-      b.innerHTML = `<button class="btn ghost" data-act="teams">🎲 Re-tirer</button><button class="btn ghost" data-act="rename">Autres noms</button><button class="btn ghost" data-act="lobby">Retour</button><button class="btn gold" data-act="start">C'est parti&nbsp;!</button>`;
+      b.innerHTML = `<button class="btn ghost" data-act="teams">🎲 Re-tirer</button><button class="btn ghost" data-act="rename">Autres noms</button><button class="btn ghost" data-act="lobby">Retour</button><label class="rsel">Commencer à la manche <select id="startRound">${Array.from({ length: maxRounds() }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join("")}</select></label><button class="btn gold" data-act="start">C'est parti&nbsp;!</button>`;
     } else if (P === "hub") {
       const t = S.teams[S.turn], cur = S.curTheme && theme(S.curTheme) && left(S.curTheme) > 0 ? theme(S.curTheme) : null;
       if (S.curTheme && !cur) S.curTheme = null;
@@ -438,7 +461,8 @@
     if (a === "teams") { animTeams = true; drawTeams(); SND.reveal(); }
     else if (a === "rename") { const nm = shuffle(TEAMNAMES.filter(x => !S.teams.some(t => t.name === x))).slice(0, 2); S.teams.forEach((t, i) => t.name = nm[i]); push(); }
     else if (a === "lobby") { S.phase = "lobby"; push(); }
-    else if (a === "start" || a === "hub") toHub(false);
+    else if (a === "start") { const sel = $("startRound"); startAtRound(sel ? +sel.value : 1); toHub(false); }
+    else if (a === "hub") toHub(false);
     else if (a === "nextq") nextInTheme();
     else if (a === "themeover") toHub(true);
     else if (a === "drop") toHub(true);
