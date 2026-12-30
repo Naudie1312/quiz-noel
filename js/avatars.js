@@ -6,6 +6,8 @@ const P=[
  {n:"Lucas",f:0,bg:"#f4a6a0",sk:"#f3d2b8",hc:"#5a3a22",hb:"short",hat:"grad",m:"laugh",x:["stubble"],s:"Monsieur le Master"},
  {n:"Renaude",f:1,bg:"#b9c6ff",sk:"#5e3622",hb:"curls",hat:"toque",m:"grin",x:["hoops","oyster"],s:"Celle qui sait ouvrir les huîtres"},
  {n:"Gérald",f:0,bg:"#ffd39a",sk:"#6a3d25",hb:"short",hat:"beret",m:"smile",x:["mustache","beard"],s:"L'amoureux du saucisson"},
+ {n:"Arnaud",f:0,bg:"#c9f0b0",sk:"#4a2a18",hb:"short",hat:"none",m:"laugh",x:["beard","glasses","bolt"],s:"L’électricien qui met le courant"},
+ {n:"Vanessa",f:1,bg:"#ffc0d9",sk:"#5a3420",hb:"braids",hat:"none",m:"smile",x:["hoops"],s:"Invitée VIP du réveillon"},
  {n:"Noémie",f:1,bg:"#c8e6a0",sk:"#845232",hb:"puffs",hat:"none",m:"tongue",x:["choco"],s:"Reine du fondant au chocolat"},
  {n:"Huguette",f:1,bg:"#ffb3d1",sk:"#734429",hb:"braids",hat:"party",m:"laugh",x:["glasses"],s:"La reine de la fête"},
  {n:"Marie",f:1,bg:"#e3c6ff",sk:"#5a3421",hb:"grey",hat:"crown",m:"smile",x:["pearls"],s:"La reine mère"}
@@ -72,6 +74,7 @@ const EXTRA={
  pearls:`<g fill="#fff" stroke="#e0dcd4" stroke-width="1">${[0,1,2,3,4,5,6,7,8].map(i=>`<circle cx="${36+i*6}" cy="${(110-0.4*(i-4)**2).toFixed(1)}" r="3.6"/>`).join("")}</g>`,
  oyster:`<g transform="translate(95 105) rotate(-10)"><path d="M-15 0 Q-14 12 0 13 Q14 12 15 0 Z" fill="#cfc6b8" stroke="#8f8674" stroke-width="1.5"/><path d="M-13 1 Q0 8 13 1" fill="#efe6d6"/><circle cx="0" cy="4" r="3" fill="#fff" stroke="#ddd" stroke-width="1"/><path d="M-15 0 Q-12 -14 0 -16 Q12 -14 15 0" fill="#bdb3a3" stroke="#8f8674" stroke-width="1.5"/><path d="M-8 -10 L-4 -2 M0 -14 L0 -3 M8 -10 L4 -2" stroke="#8f8674" stroke-width="1.2"/></g>`,
  ball:`<g transform="translate(96 104)"><circle r="13" fill="#fff" stroke="#333" stroke-width="1.5"/><path d="M0 -5 L5 -1 L3 5 L-3 5 L-5 -1 Z" fill="#222"/><path d="M0 -5 V-13 M5 -1 L12 -4 M3 5 L8 11 M-3 5 L-8 11 M-5 -1 L-12 -4" stroke="#333" stroke-width="1.3"/></g>`,
+ bolt:`<g transform="translate(98 100) rotate(12)"><circle r="13" fill="#ffd23a" stroke="#1d2b22" stroke-width="2"/><path d="M2 -9 L-6 2 L-1 2 L-3 10 L6 -2 L1 -2 Z" fill="#1d2b22"/></g>`,
  hammer:`<g transform="translate(96 104) rotate(35)"><rect x="-2.5" y="-6" width="5" height="22" rx="2" fill="#b07a3a"/><rect x="-10" y="-12" width="20" height="8" rx="2" fill="#6d7680"/></g>`,
  pencil:`<g transform="translate(26 58) rotate(-70)"><rect x="-2" y="-12" width="4" height="20" fill="#f2b632"/><path d="M-2 8 L0 13 L2 8Z" fill="#3a2a1a"/></g>`,
  top:`<g transform="translate(92 98)"><path d="M-14 -2 L14 -2 L0 12Z" fill="#3b6cf5"/><ellipse cx="0" cy="-2" rx="14" ry="5" fill="#c0263a"/><rect x="-2" y="-12" width="4" height="10" fill="#555"/><path d="M-20 -8 q6 -4 12 -2 M18 -6 q-4 -4 -10 -4" stroke="#1f8a4c" stroke-width="2" fill="none" stroke-linecap="round"/></g>`,
@@ -95,5 +98,5 @@ function avatar(p){
 
 
 const ALL=[...P,GUEST,...ABS].map(p=>({...p}));
-window.FAMILY=ALL;window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
+window.FAMILY=ALL.filter(p=>["Gérald","Renaude","Marie","Arnaud","Vanessa"].includes(p.n));window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
 })();

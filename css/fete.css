@@ -1,0 +1,18 @@
+/* Habillage Nouvel An : bleu nuit, or, paillettes */
+:root{--fir:#1c1f63;--fir2:#0c0e36;--gold:#f7c948}
+body{background-image:radial-gradient(ellipse at 20% -10%,rgba(155,92,255,.28),transparent 55%),radial-gradient(ellipse at 90% 0%,rgba(247,201,72,.18),transparent 50%)}
+.top{background:linear-gradient(90deg,#1c1f63,#3a1f6e 50%,#1c1f63)!important;border-bottom:3px solid transparent!important;border-image:linear-gradient(90deg,#f7c948,#fff3c4,#e2a72e,#fff3c4,#f7c948) 1!important;position:relative;z-index:2}
+.bar{background:rgba(12,14,54,.96)!important;border-top:2px solid rgba(247,201,72,.45)!important}
+.pov{background:rgba(8,9,38,.9)!important}
+.hd{background:linear-gradient(135deg,#1c1f63,#3a1f6e)!important}
+/* titres dorés scintillants */
+.top h1 span,.hd h1 span,.shine{background:linear-gradient(100deg,#e2a72e 0%,#fff6cf 25%,#f7c948 45%,#fff 52%,#e2a72e 70%,#fff3c4 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:shine 4s linear infinite}
+.top h1::before,.hd h1::before{content:"✨ "}
+@keyframes shine{to{background-position:-250% 0}}
+#fete{position:fixed;inset:0;pointer-events:none;z-index:1}
+body>*:not(#fete):not(.confetti):not(.pov):not(.bar){position:relative;z-index:2}
+.hd,.top{z-index:3}
+@media (prefers-reduced-motion:reduce){#fete{display:none}}
+.ny{font-family:Grandstander,Nunito,sans-serif;font-weight:800;font-size:clamp(22px,2.6vw,38px);margin-bottom:6px;display:inline-block}
+.lob .qr{box-shadow:0 0 0 4px #f7c948,0 0 28px 6px rgba(247,201,72,.45)}
+.fp.on{box-shadow:0 0 14px rgba(247,201,72,.35)}

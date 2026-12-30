@@ -10,14 +10,14 @@
   const sgn = x => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x));
   const KEY = "quiz-host-" + C.room;
   const APERCU = new URLSearchParams(location.search).has("apercu");
-  const DEFAULT = ["Jacky", "Enora", "Lucas", "Renaude", "Gérald", "Noémie", "Marie", "Aïdan", "Aline"];
+  const DEFAULT = ["Gérald", "Renaude", "Marie", "Arnaud", "Vanessa"];
   /* « Aux Lutins Snobés », « des Rois du Tafia », « jouent »… */
   const G = n => /^Les /.test(n) ? { a: "Aux " + n.slice(4), de: "des " + n.slice(4), pl: true } : /^Le /.test(n) ? { a: "Au " + n.slice(3), de: "du " + n.slice(3) } : /^La /.test(n) ? { a: "À la " + n.slice(3), de: "de la " + n.slice(3) } : { a: "À " + n, de: "de " + n };
   const deSplit = n => { const w = G(n).de.split(" "); return [w[0], w.slice(1).join(" ")]; };
   /* temps de réponse, réglables dans config.js */
   const SECS = k => ((k === "libre" || k === "nombre" || k === "depart") ? (C.libreSeconds || 30) : (k === "qui") ? (C.otherSeconds || 15) : (C.qcmSeconds || 15)) * 1000;
   const QUOTA = name => (C.questionsParTheme && C.questionsParTheme[name]) || C.questionsParManche || 6;
-  const TEAMNAMES = ["Les Saucissons Masqués", "Les Rois du Tafia", "Les Épluche-Légumes Fous", "Les Lutins Snobés", "Les Diables Rouges du Sapin", "La Team Soupe Joumou", "Les Fondants Explosifs", "Les Huîtres Ouvertes", "Les Bûches Rebelles", "Les Rennes du Compas"];
+  const TEAMNAMES = ["Les Bouchons de Champagne", "Les Rois du Tafia", "Les Paillettes Explosives", "Les Pétards Mouillés", "La Team Soupe Joumou", "Les Résolutions Oubliées", "Les Coupes qui Pétillent", "Les Danseurs de Minuit", "Les Cotillons Fous", "Les Fêtards du 31"];
   const TEAMCOL = ["#c0263a", "#1d3f7a"];
   const LETTERS = ["A", "B", "C", "D"];
   const OPCOL = ["#c0263a", "#1d3f7a", "#b5700a", "#0d7680"];
@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 20;
+  const VERSION = 23;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -346,7 +346,7 @@
     if (P === "lobby") {
       const con = connected().length;
       st.innerHTML = `${demoNote()}<div class="lob"><div class="qr"><div id="qr"></div><div class="url">${esc(playerUrl())}</div></div>
-      <div><h2 class="big">Scannez le QR code<br>et touchez <em>votre avatar</em></h2><p class="lead">Seuls les joueurs connectés seront répartis dans les équipes. Touche un avatar pour l'ajouter ou le retirer de la liste.</p>
+      <div><div class="ny shine">🥂 Bonne année 2027 ! 🥂</div><h2 class="big">Scannez le QR code<br>et touchez <em>votre avatar</em></h2><p class="lead">Seuls les joueurs connectés seront répartis dans les équipes. Touche un avatar pour l'ajouter ou le retirer de la liste.</p>
       <div class="fam">${FAM.filter(p => p.n !== "Huguette").map(p => { const on = S.present.includes(p.n), cl = S.claims[p.n]; return `<button class="fp ${on ? "on" : "off"} ${cl ? "ok" : ""}" data-tog="${esc(p.n)}"><div class="av">${av(p)}</div><div class="n">${esc(p.n)}</div><div class="st">${on ? (cl ? "✓ connecté" : "en attente…") : "absent"}</div>${cl ? `<span class="free" data-free="${esc(p.n)}">libérer</span>` : ""}</button>`; }).join("")}</div></div></div>`;
       drawQR();
       b.innerHTML = `<span class="small" style="align-self:center">${con} connecté${con > 1 ? "s" : ""} sur ${S.present.length}</span><button class="btn gold" data-act="teams" ${con < 2 ? "disabled" : ""}>🎲 Tirer les équipes avec les ${con} connecté${con > 1 ? "s" : ""}</button><button class="btn ghost" data-act="reset">Nouvelle partie</button>`;
@@ -367,7 +367,7 @@
       st.innerHTML = `<div class="hubg"><div>${teamCards(!cur)}<div style="margin-top:24px">${head}</div>
       <div class="themes">${Q.themes.map(th => { const l = left(th.name); return `<button class="th" style="background:${th.color}" data-th="${esc(th.name)}" ${l && !cur ? "" : "disabled"}>${esc(th.name)}<small>${l ? `${l} question${l > 1 ? "s" : ""} dans cette manche` : remAll(th.name) ? "joué ✓ (manche suivante)" : "terminé ✓"}</small></button>`; }).join("")}</div>
       <h3 class="sub">Intermèdes, à tout moment</h3><div class="themes">
-      <button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>${left("qui") ? `Tout le monde vote · ${left("qui")} restante${left("qui") > 1 ? "s" : ""}` : "terminé ✓"}</small></button>
+      ${Q.qui.qs.length ? `<button class="th" style="background:${Q.qui.color}" data-k="qui" ${left("qui") ? "" : "disabled"}>Qui est le plus susceptible de…<small>${left("qui") ? `Tout le monde vote · ${left("qui")} restante${left("qui") > 1 ? "s" : ""}` : "terminé ✓"}</small></button>` : ""}
       ${Q.defi.qs.length ? "" : "<!--"}<button class="th" style="background:${Q.defi.color}" data-k="defi" ${left("defi") ? "" : "disabled"}>Défi rigolo<small>${esc(t ? t.name : "")} ${t && G(t.name).pl ? "jouent" : "joue"}</small></button>${Q.defi.qs.length ? "" : "-->"}</div></div>
       <aside class="rk"><h3>Classement des joueurs</h3>${podium()}</aside></div>`;
       const absent = FAM.filter(p => p.n !== "Huguette" && !S.present.includes(p.n));
