@@ -9,6 +9,7 @@ const P=[
  {n:"Arnaud",f:0,bg:"#c9f0b0",sk:"#4a2a18",hb:"short",hat:"none",m:"laugh",x:["beard","glasses","bolt"],s:"L’électricien qui met le courant"},
  {n:"Vanessa",f:1,bg:"#ffc0d9",sk:"#5a3420",hb:"braids",hat:"none",m:"smile",x:["hoops"],s:"Invitée VIP du réveillon"},
  {n:"Carole",f:1,bg:"#b8e3ff",sk:"#f5d3bd",hc:"#dcb468",hb:"wavy",hat:"none",m:"smile",x:[],s:"Invitée surprise du réveillon"},
+ {n:"Urbain",f:0,bg:"#ffd1a6",sk:"#4f2c1a",hb:"short",hat:"fedora",m:"smile",x:["beard"],s:"L’homme au chapeau"},
  {n:"Noémie",f:1,bg:"#c8e6a0",sk:"#845232",hb:"puffs",hat:"none",m:"tongue",x:["choco"],s:"Reine du fondant au chocolat"},
  {n:"Huguette",f:1,bg:"#ffb3d1",sk:"#734429",hb:"braids",hat:"party",m:"laugh",x:["glasses"],s:"La reine de la fête"},
  {n:"Marie",f:1,bg:"#e3c6ff",sk:"#5a3421",hb:"grey",hat:"crown",m:"smile",x:["pearls"],s:"La reine mère"}
@@ -51,6 +52,7 @@ const HATS={
  santa:`<path d="M26 50 Q40 8 84 16 Q100 22 98 44 Z" fill="#c0263a"/><circle cx="98" cy="46" r="8" fill="#fff"/><rect x="22" y="40" width="76" height="14" rx="7" fill="#fff"/>`,
  swim:`<path d="M24 68 Q22 30 60 30 Q98 30 96 68 Q90 50 60 48 Q30 50 24 68Z" fill="#ff5fa2"/><path d="M34 40 Q60 30 86 40" fill="none" stroke="#ff8fc0" stroke-width="3"/><g transform="translate(86 38)"><circle r="5" fill="#fff"/>${[0,72,144,216,288].map(a=>`<circle cx="${(9*Math.cos(a*Math.PI/180)).toFixed(1)}" cy="${(9*Math.sin(a*Math.PI/180)).toFixed(1)}" r="5.5" fill="#fff6a8"/>`).join("")}<circle r="4" fill="#f2b632"/></g><g fill="#7fd6ff" stroke="#1d6fa3" stroke-width="2.5"><ellipse cx="46" cy="46" rx="9" ry="6"/><ellipse cx="74" cy="46" rx="9" ry="6"/></g><path d="M55 46 H65" stroke="#1d6fa3" stroke-width="3"/>`,
  grad:`<path d="M60 14 L104 28 L60 42 L16 28 Z" fill="#1d1d24"/><path d="M36 34 V44 Q60 54 84 44 V34 L60 42Z" fill="#2b2b36"/><path d="M60 28 L96 34 V52" fill="none" stroke="#f2b632" stroke-width="2.5"/><path d="M93 52 h6 l-1 10 h-4z" fill="#f2b632"/><circle cx="60" cy="28" r="3" fill="#f2b632"/>`,
+ fedora:`<ellipse cx="60" cy="42" rx="46" ry="9" fill="#2b2b33"/><path d="M32 42 Q30 16 46 14 Q60 22 74 14 Q90 16 88 42 Z" fill="#3a3a46"/><rect x="31" y="33" width="58" height="7" fill="#c9a227"/><ellipse cx="60" cy="42" rx="46" ry="9" fill="none" stroke="#1d1d24" stroke-width="2"/>`,
  toque:`<g fill="#fff" stroke="#e5e0d8" stroke-width="2"><circle cx="40" cy="20" r="14"/><circle cx="80" cy="20" r="14"/><circle cx="60" cy="14" r="16"/><rect x="34" y="20" width="52" height="24"/></g><rect x="30" y="40" width="60" height="12" rx="4" fill="#fff" stroke="#e5e0d8" stroke-width="2"/>`,
  beret:`<ellipse cx="56" cy="38" rx="40" ry="13" fill="#9b1d2e" transform="rotate(-8 56 38)"/><path d="M56 26 v-8" stroke="#9b1d2e" stroke-width="4" stroke-linecap="round"/><g transform="translate(88 98) rotate(-30)"><rect x="-22" y="-7" width="44" height="14" rx="7" fill="#8a2d26"/><g fill="#e8c8b8"><circle cx="-12" cy="-2" r="1.6"/><circle cx="-2" cy="2" r="1.6"/><circle cx="8" cy="-3" r="1.6"/><circle cx="14" cy="2" r="1.4"/></g><path d="M22 0 h5" stroke="#d9c7a0" stroke-width="2"/></g>`,
  party:`<g transform="rotate(12 60 30)"><path d="M40 44 L60 0 L80 44 Z" fill="#7a5af8"/><path d="M48 26 L72 26 M44 36 L76 36" stroke="#f2b632" stroke-width="4"/><circle cx="60" cy="2" r="6" fill="#f2b632"/></g><g><rect x="14" y="20" width="5" height="5" fill="#c0263a" transform="rotate(20 16 22)"/><rect x="100" y="30" width="5" height="5" fill="#1f8a4c" transform="rotate(-20 102 32)"/><circle cx="22" cy="40" r="3" fill="#3b6cf5"/><circle cx="104" cy="14" r="3" fill="#c0263a"/><rect x="92" y="50" width="4" height="4" fill="#f2b632"/></g>`,
@@ -101,5 +103,5 @@ function avatar(p){
 
 
 const ALL=[...P,GUEST,...ABS].map(p=>({...p}));
-window.FAMILY=ALL.filter(p=>["Gérald","Renaude","Marie","Arnaud","Vanessa","Carole"].includes(p.n));window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
+window.FAMILY=ALL.filter(p=>["Gérald","Renaude","Marie","Arnaud","Vanessa","Carole","Urbain"].includes(p.n));window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
 })();
