@@ -8,6 +8,7 @@ const P=[
  {n:"Gérald",f:0,bg:"#ffd39a",sk:"#6a3d25",hb:"short",hat:"beret",m:"smile",x:["mustache","beard"],s:"L'amoureux du saucisson"},
  {n:"Arnaud",f:0,bg:"#c9f0b0",sk:"#4a2a18",hb:"short",hat:"none",m:"laugh",x:["beard","glasses","bolt"],s:"L’électricien qui met le courant"},
  {n:"Vanessa",f:1,bg:"#ffc0d9",sk:"#5a3420",hb:"braids",hat:"none",m:"smile",x:["hoops"],s:"Invitée VIP du réveillon"},
+ {n:"Carole",f:1,bg:"#b8e3ff",sk:"#f5d3bd",hc:"#dcb468",hb:"wavy",hat:"none",m:"smile",x:[],s:"Invitée surprise du réveillon"},
  {n:"Noémie",f:1,bg:"#c8e6a0",sk:"#845232",hb:"puffs",hat:"none",m:"tongue",x:["choco"],s:"Reine du fondant au chocolat"},
  {n:"Huguette",f:1,bg:"#ffb3d1",sk:"#734429",hb:"braids",hat:"party",m:"laugh",x:["glasses"],s:"La reine de la fête"},
  {n:"Marie",f:1,bg:"#e3c6ff",sk:"#5a3421",hb:"grey",hat:"crown",m:"smile",x:["pearls"],s:"La reine mère"}
@@ -26,6 +27,7 @@ const HAIR_BACK={
  afro:`<g fill="${H}"><circle cx="60" cy="58" r="44"/><circle cx="24" cy="50" r="16"/><circle cx="96" cy="50" r="16"/><circle cx="40" cy="22" r="16"/><circle cx="80" cy="22" r="16"/><circle cx="60" cy="16" r="16"/></g>`,
  puffs:`<g fill="${H}"><circle cx="26" cy="32" r="19"/><circle cx="94" cy="32" r="19"/></g>`,
  braids:`<g fill="${H}"><path d="M26 64 Q24 36 60 34 Q96 36 94 64 Z"/>${[0,1,2,3,4,5].map(i=>`<ellipse cx="25" cy="${70+i*8}" rx="6" ry="5"/><ellipse cx="95" cy="${70+i*8}" rx="6" ry="5"/>`).join("")}</g><circle cx="25" cy="117" r="3" fill="#f2b632"/><circle cx="95" cy="117" r="3" fill="#f2b632"/>`,
+ wavy:`<g fill="${H}"><path d="M24 62 Q22 32 60 30 Q98 32 96 62 L98 92 Q90 100 84 94 L84 62 L36 62 L36 94 Q30 100 22 92 Z"/>${[0,1,2,3].map(i=>`<circle cx="${i%2?20:24}" cy="${66+i*9}" r="7"/><circle cx="${i%2?100:96}" cy="${66+i*9}" r="7"/>`).join("")}<circle cx="30" cy="98" r="6"/><circle cx="90" cy="98" r="6"/></g>`,
  curls:`<g fill="${H}"><circle cx="30" cy="56" r="10"/><circle cx="90" cy="56" r="10"/><circle cx="28" cy="70" r="8"/><circle cx="92" cy="70" r="8"/></g>`,
  grey:`<g fill="#d8d4ce"><circle cx="30" cy="56" r="13"/><circle cx="90" cy="56" r="13"/><circle cx="40" cy="44" r="13"/><circle cx="80" cy="44" r="13"/><circle cx="60" cy="40" r="14"/></g>`
 };
@@ -35,6 +37,7 @@ const HAIR_FRONT={
  afro:`<path d="M28 60 Q30 38 60 38 Q90 38 92 60 Q84 46 60 46 Q36 46 28 60Z" fill="${H}"/>`,
  puffs:`<path d="M27 62 Q28 36 60 36 Q92 36 93 62 Q86 46 60 46 Q34 46 27 62Z" fill="${H}"/><path d="M14 22 l10 6 -10 6Z M106 22 l-10 6 10 6Z" fill="#c0263a"/>`,
  braids:`<path d="M27 62 Q28 36 60 36 Q92 36 93 62 Q84 44 60 47 Q36 44 27 62Z" fill="${H}"/>`,
+ wavy:`<g fill="${H}"><path d="M27 64 Q26 36 60 34 Q94 36 93 64 Q88 48 72 46 Q60 52 46 46 Q32 48 27 64Z"/><circle cx="40" cy="42" r="8"/><circle cx="54" cy="38" r="8"/><circle cx="68" cy="38" r="8"/><circle cx="81" cy="43" r="8"/></g>`,
  curls:"",none:"",
  bun:`<path d="M27 64 Q27 36 60 35 Q93 36 93 64 Q86 46 60 45 Q34 46 27 64Z" fill="${H}"/>`,
  curlytop:`<g fill="${H}"><circle cx="34" cy="50" r="9"/><circle cx="44" cy="40" r="10"/><circle cx="58" cy="36" r="10"/><circle cx="72" cy="38" r="10"/><circle cx="84" cy="46" r="9"/><circle cx="88" cy="56" r="7"/><circle cx="31" cy="60" r="7"/></g>`,
@@ -98,5 +101,5 @@ function avatar(p){
 
 
 const ALL=[...P,GUEST,...ABS].map(p=>({...p}));
-window.FAMILY=ALL.filter(p=>["Gérald","Renaude","Marie","Arnaud","Vanessa"].includes(p.n));window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
+window.FAMILY=ALL.filter(p=>["Gérald","Renaude","Marie","Arnaud","Vanessa","Carole"].includes(p.n));window.EXTRA_PEOPLE=[{n:"Matante Anne",f:1,bg:"#ffcf8a",sk:"#5c3520",hb:"crop",hat:"bandana",m:"grin",x:["hoops"]}];window.avatar=avatar;
 })();

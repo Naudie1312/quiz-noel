@@ -10,7 +10,7 @@
   const sgn = x => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x));
   const KEY = "quiz-host-" + C.room;
   const APERCU = new URLSearchParams(location.search).has("apercu");
-  const DEFAULT = ["Gérald", "Renaude", "Marie", "Arnaud", "Vanessa"];
+  const DEFAULT = ["Gérald", "Renaude", "Marie", "Arnaud", "Vanessa", "Carole"];
   /* « Aux Lutins Snobés », « des Rois du Tafia », « jouent »… */
   const G = n => /^Les /.test(n) ? { a: "Aux " + n.slice(4), de: "des " + n.slice(4), pl: true } : /^Le /.test(n) ? { a: "Au " + n.slice(3), de: "du " + n.slice(3) } : /^La /.test(n) ? { a: "À la " + n.slice(3), de: "de la " + n.slice(3) } : { a: "À " + n, de: "de " + n };
   const deSplit = n => { const w = G(n).de.split(" "); return [w[0], w.slice(1).join(" ")]; };
@@ -49,7 +49,7 @@
   }
 
   /* ---------- état ---------- */
-  const VERSION = 23;
+  const VERSION = 24;
   const fresh = () => ({ ver: VERSION, gid: Math.random().toString(36).slice(2, 8), phase: "lobby", present: DEFAULT.slice(), claims: {}, teams: [], turn: 0, order: {}, done: {}, curTheme: null, round: 1, rdone: {}, paused: false, cur: null, answers: {}, over: {}, reveal: null, stats: {}, seq: 0 });
   let S = null;
   try { S = APERCU ? null : JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
